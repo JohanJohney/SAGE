@@ -3,8 +3,28 @@ const path = require('path');
 const fs = require('fs');
 const { execFile } = require('child_process');
 const Startup = require('./core/startup.js');
+const Security = require('./security.js');
 
 app.setAppUserModelId('com.sage.planner'); // needed for Windows notifications
+
+/* Every IPC handler below (and in main/*.js) only answers pages loaded from this app's own folder. */
+Security.guardIpc(ipcMain, __dirname);
+
+/* Links go to the default browser only if they are plain web or mail links. In automated tests nothing is opened: the URL is logged to a file instead. */
+function openExternal(url) {
+  if (!Security.isSafeExternalUrl(url)) return false;
+  if (process.env.SAGE_TEST === '1') { try { fs.appendFileSync(path.join(app.getPath('userData').replace(/\.+$/, ''), 'external-opened.log'), url + '\n'); } catch (e) {} return true; }
+  shell.openExternal(url);
+  return true;
+}
+/* Keeps a window on the app's own pages: web links open in the browser, everything else is refused. */
+function lockNavigation(wc) {
+  wc.setWindowOpenHandler(({ url }) => { openExternal(url); return { action: 'deny' }; });
+  const guard = (e, url) => { if (Security.isTrustedAppUrl(url, __dirname)) return; e.preventDefault(); openExternal(url); };
+  wc.on('will-navigate', guard);
+  wc.on('will-redirect', guard);
+  wc.on('will-attach-webview', e => e.preventDefault());
+}
 
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) app.quit();
@@ -47,14 +67,7 @@ function createWindow(showWindow = true) {
   });
   Menu.setApplicationMenu(null);
   win.loadFile(path.join(__dirname, 'S.A.G.E.html'));
-  // open any external links in the default browser
-  win.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url);
-    return { action: 'deny' };
-  });
-  win.webContents.on('will-navigate', (e, url) => {
-    if (!url.startsWith('file://')) { e.preventDefault(); shell.openExternal(url); }
-  });
+  lockNavigation(win.webContents);   // web links open in the browser; nothing else can be navigated to or opened
   // closing the window keeps the widget (and reminders) alive if the widget is showing
   win.on('close', (e) => {
     if (!quitting && widget && widget.isVisible()) { e.preventDefault(); win.hide(); }
@@ -134,6 +147,7 @@ function createWidget() {
     title: 'S.A.G.E. widget',
     webPreferences: { preload: path.join(__dirname, 'widget-preload.js'), contextIsolation: true, sandbox: true, backgroundThrottling: false },
   });
+  lockNavigation(widget.webContents);
   if (!desk) widget.setAlwaysOnTop(true, 'screen-saver');
   widget.loadFile(path.join(__dirname, 'widget.html'), { query: { mode: desk ? 'desk' : 'island' } });
   const me = widget;
@@ -243,6 +257,7 @@ app.on('window-all-closed', () => app.quit());
 
 if (gotLock) {
   app.whenReady().then(() => {
+    Security.lockDownSession(require('electron').session.defaultSession, __dirname);   // only notifications are ever granted
     loadCfg();
     host = require('./main/host.js').init({ app, ipcMain, getWin: () => win });
     const startupLaunch = Startup.isStartupLaunch(process.argv);
