@@ -49,15 +49,16 @@ Requires Windows 10 or 11 (64-bit).
 
 ## Run from source
 
-You need [Node.js](https://nodejs.org) (a recent version) and Windows.
+**Requirements:** Windows 10 or 11 (64-bit), [Node.js](https://nodejs.org) **24 LTS** (recommended; 22.12 or newer works) and npm 10 or newer (npm 11 ships with Node 24). A `.nvmrc` file is included, so `nvm use` picks Node 24 automatically.
 
 ```
 git clone <this repository>
 cd SAGE
-npm install
+npm ci
 npm start
 ```
 
+The first `npm start` downloads the Electron runtime (about 100 MB) and keeps it for later runs, so it needs an internet connection once. Use `npm ci` rather than `npm install` to get exactly the versions in `package-lock.json`.
 | Command | What it does |
 | --- | --- |
 | `npm start` | Runs the app |

@@ -24,10 +24,18 @@
 - Project layout: app code in `src/` (`core/`, `main/`, `ui/`).
 - Completing a task with open subtasks asks for confirmation. Exam-prep tasks are filed under Academics and can link to a Course.
 
+### Security and platform
+- Runs on Electron 45 (was 33, which no longer receives security fixes) and builds with electron-builder 26.
+- Links open in the browser only if they are http, https or mailto; every other link type and every navigation away from the app is refused.
+- Only app pages can talk to the main process, only notifications are permitted, and the main page has a Content-Security-Policy that blocks all network access.
+- pm ci then pm start works on Node 22.12 or newer (24 LTS recommended).
+
 ### Fixed while testing
 - A first-ever value (for example your first completed task) is no longer celebrated as a "personal record".
 - Permanent delete can no longer push XP below the ledger total.
 - The Stats heatmap month labels no longer widen the page.
+- Opening the setup screen could fail on very fast machines because the app started before its screens had loaded. It now waits.
+- Changing a Today-related setting (for example turning the daily quote off) now shows on Today immediately.
 
 ### Known limitations
 See IMPLEMENTATION.md: no Windows notification buttons, real start-with-Windows registration not verified on a real machine,

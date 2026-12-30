@@ -6,9 +6,9 @@ Status key
 - [ ] not built
 
 ## Test results (run `npm test`, about three minutes)
-- 154 unit tests (pure logic).
-- 324 end-to-end checks across 9 suites that drive the real Electron app in throwaway profiles:
-  baseline 23, data-safety 21, import-export 28, progression 29, focus 29, app-api 45, startup 11, ui 110, onboarding 28.
+- 159 unit tests (pure logic).
+- 343 end-to-end checks across 10 suites that drive the real Electron app in throwaway profiles:
+  baseline 23, data-safety 21, import-export 28, progression 29, focus 29, app-api 45, startup 11, ui 110, onboarding 28, security 19.
 - Latest run: every suite passed. Tests use throwaway profiles and never touch real user data.
 - The packaged exe was smoke-tested in an isolated profile: wallpaper, logo, Manrope font, all 11 screens and the host API load.
 - Not covered by automation: how the design looks to a human eye. Screenshots were reviewed by hand at desktop and phone width,

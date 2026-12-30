@@ -1,6 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><title>S.A.G.E.</title>
-<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["notifications"]}</script>
-<meta name="claude:search" content="A daily planner that unlocks one task at a time, with a brain dump box, rollover of unfinished tasks, editable habit streaks, exam study plans, XP levels and history. Dark scarlet dashboard.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src file: data:; font-src file:; style-src 'unsafe-inline' file:; script-src 'unsafe-inline' file:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="stylesheet" href="ui/theme.css">
 <script src="ui/appearance.js"></script>
 </head><body>
@@ -345,7 +344,9 @@ function setLive(id,on){on?live.add(id):live.delete(id);const b=document.querySe
 function go(v){if(!VIEWS.some(x=>x.id===v))return;view=v;for(const x of VIEWS){const s=$('v-'+x.id);if(s)s.hidden=x.id!==v}
  for(const b of $('nav').querySelectorAll('button'))b.setAttribute('aria-current',String(b.dataset.v===v));
  const hd=document.querySelector('#main>header');if(hd)hd.hidden=v!=='today';
- const av=VIEWS.find(x=>x.id===v);if(av&&av.render)try{av.render($('v-'+v))}catch(e){console.error(e)}scrollTo(0,0)}
+ const av=VIEWS.find(x=>x.id===v);if(av&&av.render)try{av.render($('v-'+v))}catch(e){console.error(e)}
+ if(v==='today')render();   /* Today is drawn by render(), and settings changed elsewhere (quotes, quests, deadlines) must show up the moment you come back */
+ scrollTo(0,0)}
 registerView({id:'today',label:'Today',icon:'calendar',group:'Daily',order:0});
 registerView({id:'add',label:'Add Task',icon:'plus',group:'Daily',order:1});
 registerView({id:'exams',label:'Exams',icon:'cap',group:'Academics',order:1});
@@ -564,7 +565,8 @@ Object.assign(ICO,{
 window.SageUI={h,btn,ico,icons:ICO,A,toast,notify,confetti,go,registerView,setLive,refresh:()=>render(),read:()=>S,view:()=>view,uid,today,nice,parse,shift,diff,levelOf,need,titleOf,XP,TAGS,EST,ESTL,
  onRender:f=>renderHooks.push(f),save:()=>save(),mutate(fn){const r=fn(S);save();render();return r},replaceState(next){S=next;save();render()},progressTick:()=>{if(progressTick())save()},
  host:host,nm,streakOf,order};
-(async()=>{
+/* Start only after every <script> at the bottom of the page (ui/*.js) has run. Starting earlier is a race: the setup screen would be asked for before it exists. */
+const start=async()=>{
  let db=null,id=null;
  try{if(window.claude&&claude.use){const user=await claude.use('user');id=user&&await user.id();db=await claude.use('db')}}catch(e){}
  if(!db||!id){offline();return}
@@ -577,7 +579,8 @@ window.SageUI={h,btn,ico,icons:ICO,A,toast,notify,confetti,go,registerView,setLi
    if(c&&c.setup&&(!remote||c.updated>remote.updated)){begin(c).then(()=>save())}else begin(remote);return}
   if(snap.exists&&snap.data().updated>S.updated&&!dragging){S=Object.assign(fresh(),JSON.parse(JSON.stringify(snap.data())));local();if(S.setup){$('sheet').hidden=true;setupOpen=false;stuckId=''}render();stuck()}
  },()=>{clearTimeout(slow);ref=null;if(!ready)offline();else warn('Lost the connection to your saved planner. Changes stay on this device for now.')});
-})();
+};
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 setInterval(tick,30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
 })();
