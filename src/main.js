@@ -162,12 +162,15 @@ async function trackDesk() {
   } finally { deskBusy = false; }
 }
 
+/* what the widget page needs to know: the mode, and whether the desktop card has a size chosen by the user */
+const modeInfo = () => ({ mode: cfg.mode, sized: !!(cfg.desk && cfg.desk.w) });
+
 /* where the widget goes in a given mode (remembers each mode's own position) */
 function widgetPlace(desk) {
   const wa = screen.getPrimaryDisplay().workArea;
   let x, y, w, h;
   if (desk) {
-    w = DESK_SIZE.w; h = DESK_SIZE.h;
+    w = cfg.desk.w || DESK_SIZE.w; h = cfg.desk.h || DESK_SIZE.h;
     x = cfg.desk.x; y = cfg.desk.y;
     if (x == null || y == null || !onScreen(x, y)) { x = wa.x + wa.width - w - 24; y = wa.y + 60; }
   } else {
@@ -198,7 +201,7 @@ function createWidget() {
   if (!desk) widget.setAlwaysOnTop(true, 'screen-saver');
   widget.loadFile(path.join(__dirname, 'widget.html'), { query: { mode: desk ? 'desk' : 'island' } });
   const me = widget;
-  widget.webContents.on('did-finish-load', () => { if (widget === me) { me.webContents.send('widget:mode', cfg.mode); lastState = ''; pollState(); } });
+  widget.webContents.on('did-finish-load', () => { if (widget === me) { me.webContents.send('widget:mode', modeInfo()); lastState = ''; pollState(); } });
   widget.once('ready-to-show', () => { me.showInactive(); sendToBottom(); pollState(); });
   widget.on('closed', () => { if (widget === me) widget = null; });
 }
@@ -225,7 +228,7 @@ function setMode(m) {
     deskRaised = false; deskHoverSince = 0; deskLeaveAt = 0;
     if (desk) widget.setAlwaysOnTop(false); else widget.setAlwaysOnTop(true, 'screen-saver');
     widget.setBounds(widgetPlace(desk));
-    widget.webContents.send('widget:mode', m);
+    widget.webContents.send('widget:mode', modeInfo());
     lastState = ''; pollState();
   }
   widget.showInactive();
@@ -251,6 +254,7 @@ async function pollState() {
 let dragStart = null;
 ipcMain.on('widget:resize', (e, w, h) => {
   if (!widget) return;
+  if (isDesk() && cfg.desk && cfg.desk.w) return;             // the user picked this size
   w = Math.max(200, Math.min(600, Math.round(w)));
   h = Math.max(40, Math.min(760, Math.round(h)));
   const b = widget.getBounds();
@@ -270,17 +274,37 @@ ipcMain.on('widget:drag-move', (e, dx, dy) => {
 ipcMain.on('widget:drag-end', () => {
   if (!widget) return;
   const b = widget.getBounds();
-  if (isDesk()) cfg.desk = { x: b.x, y: b.y }; else cfg.island = { cx: b.x + b.width / 2, y: b.y };
+  if (isDesk()) cfg.desk = { ...cfg.desk, x: b.x, y: b.y }; else cfg.island = { cx: b.x + b.width / 2, y: b.y };
   saveCfg();
   dragStart = null;
   sendToBottom();
 });
+/* resizing the desktop card by dragging its corner; the size is remembered. Double-clicking the corner goes back to automatic sizing. */
+let rzStart = null;
+ipcMain.on('widget:rz-start', () => { if (widget && isDesk()) rzStart = widget.getBounds(); });
+ipcMain.on('widget:rz-move', (e, dx, dy) => {
+  if (!widget || !rzStart || !isDesk()) return;
+  const wa = screen.getDisplayMatching(rzStart).workArea;
+  const w = Math.max(260, Math.min(720, Math.round(rzStart.width + Number(dx) || 0), wa.x + wa.width - rzStart.x));
+  const h = Math.max(150, Math.min(900, Math.round(rzStart.height + Number(dy) || 0), wa.y + wa.height - rzStart.y));
+  widget.setBounds({ x: rzStart.x, y: rzStart.y, width: w, height: h });
+});
+ipcMain.on('widget:rz-end', () => {
+  if (!widget || !rzStart) return;
+  const b = widget.getBounds(); cfg.desk = { ...cfg.desk, x: b.x, y: b.y, w: b.width, h: b.height }; saveCfg(); rzStart = null;
+  widget.webContents.send('widget:mode', modeInfo()); sendToBottom();
+});
+function resetDeskSize() {
+  if (cfg.desk) { delete cfg.desk.w; delete cfg.desk.h; } saveCfg();
+  if (widget && !widget.isDestroyed() && isDesk()) { widget.setBounds(widgetPlace(true)); widget.webContents.send('widget:mode', modeInfo()); }
+}
 ipcMain.on('widget:action', async (e, action) => {
   if (typeof action !== 'string') return;
   if (action === 'open') showMain();
   else if (action === 'hide') setWidgetVisible(false);
   else if (action === 'mode:desk') setMode('desk');
   else if (action === 'mode:island') setMode('island');
+  else if (action === 'desk:reset-size') resetDeskSize();
   else if ((action === 'done' || action === 'start' || /^(habit|undo):[\w-]+$/.test(action) || /^sub:[\w-]+:[\w-]+$/.test(action)) && win) {
     try {
       await win.webContents.executeJavaScript(`(() => { try { window.__sageBridge.act(${JSON.stringify(action)}); } catch (e) {} })()`);

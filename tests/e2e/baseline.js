@@ -19,7 +19,7 @@ const coreXp = s => (s.xpBase || 0) + (s.ledger || []).filter(t => CORE.includes
     // sorting: priority first, then duration
     const order = await app.ev("[...document.querySelectorAll('#top .task .ttl, #queue .task .ttl')].map(e=>e.textContent)");
     t.check('tasks sorted by priority then duration',
-      order[0].includes('syllabus') && order[1].includes('desk') && order[2].includes('email'), order.join(' | '));
+      order[0].toLowerCase().includes('syllabus') && order[1].toLowerCase().includes('desk') && order[2].toLowerCase().includes('email'), order.join(' | '));
 
     // brain dump adds tasks (default Important, 30 min) and re-sorts
     await app.ev("document.getElementById('dumptext').value='Write lab report';document.getElementById('dump').requestSubmit()");
@@ -69,7 +69,7 @@ const coreXp = s => (s.xpBase || 0) + (s.ledger || []).filter(t => CORE.includes
     t.check('habits give 15 XP each and Day Cleared gives +50', coreXp(s) === base + 45 + 50 && s.bonus === true, `core=${coreXp(s)} expected=${base + 95}`);
     t.check('cleared day recorded', s.cleared.length === 1);
     const lvl = await app.text('#level');
-    t.check('level text reflects XP', /Level 2/.test(lvl), lvl);
+    t.check('level text reflects XP', /Level 2/i.test(lvl), lvl);
     t.check('live XP balance reconciles with the ledger', s.xp === s.xpBase + s.ledger.reduce((n, x) => n + x.xp, 0), `xp=${s.xp}`);
 
     // undoing a habit un-clears the day
@@ -84,7 +84,7 @@ const coreXp = s => (s.xpBase || 0) + (s.ledger || []).filter(t => CORE.includes
     await app.wait(500);
     s = await app.state();
     const exam = s.exams[0];
-    t.check('adding an exam creates a study task', exam && s.tasks.some(x => x.exam === exam.id && /ME 202/.test(x.title)));
+    t.check('adding an exam creates a study task', exam && s.tasks.some(x => x.exam === exam.id && /ME 202/i.test(x.title)));
     const before = s.tasks.length;
     await app.ev("location.reload()"); await app.wait(2000);
     s = await app.state();

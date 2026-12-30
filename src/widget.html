@@ -6,6 +6,7 @@
 <title>S.A.G.E. widget</title>
 <link rel="stylesheet" href="ui/theme.css">
 <script src="ui/appearance.js"></script>
+<script src="ui/typography.js"></script>
 <style>
   html,body{background:transparent!important;overflow:hidden;font:600 13px/1.35 var(--font);user-select:none;min-height:0}
   #pond,.motes{display:none}
@@ -49,10 +50,18 @@
   .fpanel .tl{color:var(--sec);font-size:12px;margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .fpanel .bar{margin:6px 0 8px;height:5px}
   .ctrls{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+  /* desktop card: drag it by its header, resize it by its corner */
+  .desk .head{cursor:grab}.desk .head:active{cursor:grabbing}.desk .txt{cursor:inherit}
+  #rz{display:none;position:absolute;right:2px;bottom:2px;width:22px;height:22px;cursor:nwse-resize;border-radius:8px;opacity:.55;z-index:5;
+    background:linear-gradient(135deg,transparent 0 52%,rgba(var(--edge),.9) 52% 58%,transparent 58% 70%,rgba(var(--edge),.9) 70% 76%,transparent 76%)}
+  #rz:hover{opacity:1}.desk #rz{display:block}
+  .desk.sized #pill{height:100vh;display:flex;flex-direction:column}.desk.sized .head{flex:none}.desk.sized #more{flex:1;min-height:0;overflow-y:auto;padding-bottom:20px}
+  #more::-webkit-scrollbar{width:6px}#more::-webkit-scrollbar-thumb{background:rgba(var(--edge),.3);border-radius:3px}
 </style>
 </head>
 <body>
 <div id="pill">
+  <div id="rz" title="Drag to resize (double-click for automatic size)"></div>
   <div class="head">
     <div id="grip" title="Drag to move"><img src="icon.png" alt=""></div>
     <div class="txt" id="txt"><div class="lab" id="lab">S.A.G.E.</div><div class="now" id="now">Loading...</div></div>
@@ -71,8 +80,8 @@ const $ = id => document.getElementById(id);
 const api = window.sageWidget;
 let DESK = new URLSearchParams(location.search).get('mode') === 'desk';
 const COLLAPSED_W = 300, openW = () => (DESK ? 340 : 360);
-let st = null, fs = null, expanded = DESK, dragging = false, leaveTimer;
-function applyMode() { document.body.classList.toggle('desk', DESK); $('mode').textContent = DESK ? 'Island Mode' : 'Pin To Desktop'; $('hide').style.display = DESK ? 'none' : ''; }
+let st = null, fs = null, expanded = DESK, dragging = false, leaveTimer, SIZED = false;
+function applyMode() { document.body.classList.toggle('desk', DESK); document.body.classList.toggle('sized', DESK && SIZED); $('mode').textContent = DESK ? 'Island Mode' : 'Pin To Desktop'; $('hide').style.display = DESK ? 'none' : ''; }
 applyMode();
 const A = s => String(s).replace(/\band\b/gi, '&');
 const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = A(text); return e; };
@@ -142,17 +151,29 @@ function render() {
   }
   fit();
 }
-function fit() { requestAnimationFrame(() => { const z = zoom(); api.resize((expanded ? openW() : COLLAPSED_W) * z, Math.ceil($('pill').getBoundingClientRect().height)); }); }
+function fit() { if (DESK && SIZED) return; requestAnimationFrame(() => { const z = zoom(); api.resize((expanded ? openW() : COLLAPSED_W) * z, Math.ceil($('pill').getBoundingClientRect().height)); }); }
 function setExpanded(v) { if (DESK || expanded === v) return; expanded = v; render(); }
 
 $('pill').addEventListener('mouseenter', () => { if (DESK) return; clearTimeout(leaveTimer); setExpanded(true); });
 document.documentElement.addEventListener('mouseleave', () => { if (DESK) return; clearTimeout(leaveTimer); leaveTimer = setTimeout(() => { if (!dragging) setExpanded(false); }, 400); });
-api.onMode(m => { DESK = m === 'desk'; clearTimeout(leaveTimer); expanded = DESK; applyMode(); render(); });
-$('open').onclick = () => api.action('open'); $('hide').onclick = () => api.action('hide'); $('x').onclick = () => api.action('hide'); $('txt').onclick = () => api.action('open');
+api.onMode(m => { const info = typeof m === 'string' ? { mode: m, sized: false } : m; DESK = info.mode === 'desk'; SIZED = !!info.sized; clearTimeout(leaveTimer); expanded = DESK; applyMode(); render(); });
+$('open').onclick = () => api.action('open'); $('hide').onclick = () => api.action('hide'); $('x').onclick = () => api.action('hide'); $('txt').onclick = () => { if (!DESK) api.action('open'); };
 $('mode').onclick = () => api.action(DESK ? 'mode:island' : 'mode:desk');
 const grip = $('grip'); let sx = 0, sy = 0;
-grip.addEventListener('pointerdown', e => { dragging = true; sx = e.screenX; sy = e.screenY; grip.setPointerCapture(e.pointerId); api.dragStart(); });
+const beginDrag = (el, e) => { dragging = true; sx = e.screenX; sy = e.screenY; el.setPointerCapture(e.pointerId); api.dragStart(); };
+grip.addEventListener('pointerdown', e => beginDrag(grip, e));
 grip.addEventListener('pointermove', e => { if (dragging) api.dragMove(e.screenX - sx, e.screenY - sy); });
+const head = document.querySelector('.head');
+head.addEventListener('pointerdown', e => { if (!DESK || e.target.closest('button,#grip')) return; beginDrag(head, e); });
+head.addEventListener('pointermove', e => { if (dragging && DESK) api.dragMove(e.screenX - sx, e.screenY - sy); });
+head.addEventListener('pointerup', () => { if (DESK) endDrag(); }); head.addEventListener('pointercancel', () => { if (DESK) endDrag(); });
+// resizing the desktop card from its corner
+const rz = $('rz'); let rx = 0, ry = 0, resizing = false;
+rz.addEventListener('pointerdown', e => { resizing = true; rx = e.screenX; ry = e.screenY; rz.setPointerCapture(e.pointerId); api.rzStart(); e.preventDefault(); });
+rz.addEventListener('pointermove', e => { if (resizing) api.rzMove(e.screenX - rx, e.screenY - ry); });
+const endRz = () => { if (!resizing) return; resizing = false; api.rzEnd(); };
+rz.addEventListener('pointerup', endRz); rz.addEventListener('pointercancel', endRz);
+rz.addEventListener('dblclick', () => api.action('desk:reset-size'));
 const endDrag = () => { if (!dragging) return; dragging = false; api.dragEnd(); };
 grip.addEventListener('pointerup', endDrag); grip.addEventListener('pointercancel', endDrag);
 api.onState(s => { st = s; render(); });

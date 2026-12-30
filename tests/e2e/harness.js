@@ -41,6 +41,8 @@ async function launch({ port = 9400 + Math.floor(Math.random() * 400), profile, 
     shot: async file => { const s = await send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(file, Buffer.from(s.data, 'base64')); },
     close: async ({ keep = false } = {}) => { try { ws.close(); } catch (e) {} proc.kill(); await sleep(800); if (!keep) { try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) {} } },
   };
+  // wait until the app has drawn its first screen (the setup wizard or the planner), so tests never act on a half-started page
+  for (let i = 0; i < 50; i++) { if (await ev("(()=>{const l=document.getElementById('load');return !!l&&l.hidden})()") === true) break; await sleep(200); }
   return app;
 }
 

@@ -88,6 +88,44 @@ async function inspector(port) {
     i = await info();
     t.check('moving the mouse away puts it back behind the windows', i.top === false, JSON.stringify(i));
     await insp.ev("delete T.cursor;delete T.probe;return 1");
+
+    /* ---------- desktop card: move it by the header, resize it by the corner, both remembered ---------- */
+    const wpage = async () => { const tg = await widgetTarget(); const ws = new WebSocket(tg.webSocketDebuggerUrl); let n = 0; const cb = {}; await new Promise(r => ws.onopen = r); ws.onmessage = e => { const m = JSON.parse(e.data); if (cb[m.id]) cb[m.id](m.result); };
+      const send = (m, p) => new Promise(r => { const id = ++n; cb[id] = r; ws.send(JSON.stringify({ id, method: m, params: p || {} })); });
+      return { send, ev: async x => (await send('Runtime.evaluate', { expression: x, returnByValue: true })).result.value, mouse: (type, x, y) => send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 }), close: () => ws.close() }; };
+    const wj = () => { try { return JSON.parse(fs.readFileSync(path.join(profile, 'widget.json'), 'utf8')); } catch (e) { return {}; } };
+    await app.ev("sageHost.widget.setMode('desk')"); await app.wait(1500);
+    let dp = await wpage(); let b0 = JSON.parse(await insp.ev("return JSON.stringify(W().getBounds())"));
+    // A real mouse has a fixed SCREEN position whatever the window does, so compensate for the window moving under the pointer.
+    const bnd = async () => JSON.parse(await insp.ev('return JSON.stringify(W().getBounds())'));
+    const drag = async (sel, dx, dy) => {
+      const r = JSON.parse(await dp.ev(`JSON.stringify((()=>{const r=document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})())`));
+      const o = await bnd(); const at = async k => { const c = await bnd(); return { x: r.x + dx * k - (c.x - o.x), y: r.y + dy * k - (c.y - o.y) }; };
+      await dp.mouse('mouseMoved', r.x, r.y); await dp.mouse('mousePressed', r.x, r.y);
+      for (let k = 1; k <= 6; k++) { const p = await at(k / 6); await dp.mouse('mouseMoved', p.x, p.y); await app.wait(40); }
+      const p = await at(1); await dp.mouse('mouseReleased', p.x, p.y); await app.wait(500);
+    };
+    await drag('.txt', -90, 70);
+    let b1 = JSON.parse(await insp.ev("return JSON.stringify(W().getBounds())"));
+    t.check('the desktop card moves when you drag its header', Math.abs((b1.x - b0.x) - (-90)) <= 2 && Math.abs((b1.y - b0.y) - 70) <= 2 && b1.width === b0.width, JSON.stringify([b0, b1]));
+    t.check('...and its position is remembered', wj().desk && wj().desk.x === b1.x && wj().desk.y === b1.y, JSON.stringify(wj().desk));
+    const wBefore = b1.width, hBefore = b1.height;
+    await drag('#rz', 110, 90);
+    let b2 = JSON.parse(await insp.ev("return JSON.stringify(W().getBounds())"));
+    t.check('dragging the corner resizes it (position stays put)', Math.abs(b2.width - (wBefore + 110)) <= 2 && Math.abs(b2.height - (hBefore + 90)) <= 2 && b2.x === b1.x && b2.y === b1.y, JSON.stringify([b1, b2]));
+    t.check('...and the size is remembered', wj().desk.w === b2.width && wj().desk.h === b2.height, JSON.stringify(wj().desk));
+    await dp.mouse('mouseMoved', 5, 5); dp.close(); await app.wait(2500);                       // content updates must not undo the chosen size
+    t.check('the automatic fitting no longer overrides a size you chose', JSON.parse(await insp.ev("return JSON.stringify(W().getBounds())")).height === b2.height);
+    t.check('the card keeps its content inside (the list scrolls)', await (async () => { const p = await wpage(); const v = await p.ev("(()=>{const m=document.getElementById('more');return document.body.classList.contains('sized')&&getComputedStyle(m).overflowY==='auto'})()"); p.close(); return v; })());
+    await app.ev("sageHost.widget.setMode('island')"); await app.wait(800); await app.ev("sageHost.widget.setMode('desk')"); await app.wait(1000);
+    const b3 = JSON.parse(await insp.ev("return JSON.stringify(W().getBounds())"));
+    t.check('switching to the island and back keeps the card where you put it, at the size you chose', b3.x === b2.x && b3.y === b2.y && Math.abs(b3.width - b2.width) <= 2 && Math.abs(b3.height - b2.height) <= 2, JSON.stringify([b2, b3]));
+    // too small / too large requests are limited
+    dp = await wpage(); await drag('#rz', -2000, -2000); let b4 = JSON.parse(await insp.ev("return JSON.stringify(W().getBounds())"));
+    t.check('it cannot be dragged smaller than a usable minimum', b4.width >= 260 && b4.height >= 150, JSON.stringify(b4));
+    await dp.ev("document.getElementById('rz').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))"); dp.close(); await app.wait(1500);
+    const b5 = JSON.parse(await insp.ev("return JSON.stringify(W().getBounds())"));
+    t.check('double-clicking the corner goes back to automatic sizing', !wj().desk.w && Math.abs(b5.width - 340) <= 2, JSON.stringify([b5, wj().desk]));
     await app.ev("sageHost.widget.setMode('island')"); await app.wait(2500);
     t.check('no page errors', app.errors.length === 0, app.errors.join(' | '));
   } catch (e) {

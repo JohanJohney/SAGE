@@ -32,6 +32,10 @@
 - Fixed the plain Electron logo on the taskbar button.
 - The tray icon now explains once where Windows hides it.
 
+### Widget and text
+- The desktop widget can now be **moved** by dragging its header and **resized** by dragging its corner. Position and size are remembered; double-click the corner to go back to automatic sizing.
+- **Capitalisation:** headings, labels, buttons and names use Title Case with small words (of, the, and, to...) left lower case. Descriptions, messages, notes and quotes keep normal sentence case instead of capitalising every word.
+
 ### Fixes
 - **Undo now takes back everything.** Undoing a task or habit also takes back any achievement it had earned (and its XP). Before, the achievement XP stayed, and repeated complete-and-undo could even earn "XP in one day" achievements. Redoing pays them again, once.
 - Switching the widget between Island and Desktop is now almost instant (about 50 ms instead of 300+ ms plus the page reloading) because it reuses the same window; quick repeated clicks can no longer leave the controls stuck.

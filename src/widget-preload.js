@@ -12,4 +12,7 @@ contextBridge.exposeInMainWorld('sageWidget', {
   dragStart: () => ipcRenderer.send('widget:drag-start'),
   dragMove: (dx, dy) => ipcRenderer.send('widget:drag-move', dx, dy),
   dragEnd: () => ipcRenderer.send('widget:drag-end'),
+  rzStart: () => ipcRenderer.send('widget:rz-start'),
+  rzMove: (dx, dy) => ipcRenderer.send('widget:rz-move', dx, dy),
+  rzEnd: () => ipcRenderer.send('widget:rz-end'),
 });

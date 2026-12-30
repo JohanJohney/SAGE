@@ -44,7 +44,7 @@
 *{box-sizing:border-box}
 html{background:var(--page);scroll-padding-top:12px;overflow-x:hidden}
 ::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:rgba(var(--edge),.22);border-radius:99px;border:2px solid transparent;background-clip:padding-box}::-webkit-scrollbar-thumb:hover{background:rgba(var(--edge),.4);background-clip:padding-box;border:2px solid transparent}
-body{margin:0;background:transparent;color:var(--body);font:500 16px/1.45 var(--font);text-transform:capitalize;letter-spacing:.01em;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;min-height:100vh}
+body{margin:0;background:transparent;color:var(--body);font:500 16px/1.45 var(--font);letter-spacing:.01em;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;min-height:100vh}
 /* the pond: a fixed wallpaper layer so brightness can be changed without touching the text */
 #pond{position:fixed;inset:0;z-index:-2;background:var(--page) url(../images/wallpaper.jpg) center/cover no-repeat;filter:brightness(var(--bright))}
 #pond::after{content:"";position:absolute;inset:0;background:rgba(233,243,246,var(--wash))}
@@ -59,7 +59,7 @@ input,textarea,select{text-transform:none;background:var(--field);border:1px sol
 select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--sec) 50%),linear-gradient(135deg,var(--sec) 50%,transparent 50%);background-position:calc(100% - 20px) 50%,calc(100% - 14px) 50%;background-size:6px 6px;background-repeat:no-repeat;padding-right:36px}
 select option{background:#06203F;color:#fff;text-transform:none}
 :root[data-theme=light] select option{background:#fff;color:#06233A}
-input::placeholder,textarea::placeholder{text-transform:capitalize;color:var(--dis)}
+input::placeholder,textarea::placeholder{color:var(--dis)}
 textarea{resize:vertical}
 input[type=date],input[type=time],input[type=datetime-local]{color-scheme:inherit}
 input[type=range]{padding:0;min-height:28px;accent-color:var(--acc)}
