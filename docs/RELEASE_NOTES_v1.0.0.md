@@ -47,10 +47,10 @@ Your data stays in `%APPDATA%\S.A.G.E`. Older data is backed up before it is con
 
 ## Licensing
 
-Source code: MIT. S.A.G.E. artwork and branding: see [ASSETS_LICENSE.md](<REPOSITORY-URL>/blob/main/ASSETS_LICENSE.md). Third-party components: see [THIRD_PARTY_NOTICES.md](<REPOSITORY-URL>/blob/main/THIRD_PARTY_NOTICES.md).
+Source code: MIT. S.A.G.E. artwork and branding: see [ASSETS_LICENSE.md](https://github.com/JohanJohney/SAGE/blob/main/ASSETS_LICENSE.md). Third-party components: see [THIRD_PARTY_NOTICES.md](https://github.com/JohanJohney/SAGE/blob/main/THIRD_PARTY_NOTICES.md).
 
 ## Verification
 
 167 unit tests and 394 end-to-end checks pass (`npm test`).
 
-Full history of changes: [CHANGELOG.md](<REPOSITORY-URL>/blob/main/CHANGELOG.md).
+Full history of changes: [CHANGELOG.md](https://github.com/JohanJohney/SAGE/blob/main/CHANGELOG.md).

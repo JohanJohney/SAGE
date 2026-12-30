@@ -6,7 +6,9 @@
 
 ## About this project
 
-S.A.G.E. is an independent engineering and AI-assisted product development project by **Johan Johney**, a mechanical engineering student at NJIT with an interest in aerospace and defense. It is a hands-on way to learn how to bring AI tools into an engineering workflow: defining requirements, directing AI-assisted implementation, testing, documenting and releasing a real product.
+S.A.G.E. is a personal project by **Johan Johney**, a mechanical engineering student at NJIT with an interest in aerospace and defense. I built it for fun, to help myself stay on top of my own days, and to share it with anyone else it might help.
+
+It is also a hands-on way to learn how to bring AI tools into an engineering workflow: defining requirements, directing AI-assisted implementation, testing, documenting and releasing a real product.
 
 **AI-assisted development.** S.A.G.E. was built with AI-assisted development tools (the code was written with the help of Anthropic's Claude Code, and the logo and wallpapers were created with OpenAI's ChatGPT image generation under my creative direction). I set the requirements and design direction, reviewed the results, and the project is covered by an automated test suite (see below). It is a personal project, not a professional or commercial product, and it comes with no warranty.
 
@@ -32,7 +34,7 @@ S.A.G.E. is an independent engineering and AI-assisted product development proje
 
 ## Download and install
 
-1. Open the **Releases** page of this repository and download one of the two files:
+1. Open the [**Releases** page](https://github.com/JohanJohney/SAGE/releases) and download one of the two files:
    - **`S.A.G.E-Setup-1.0.0.exe`** (recommended): a normal installer. It installs for your user only (no administrator rights needed), adds Start Menu and Desktop shortcuts, and can be removed from Windows Settings. Uninstalling never deletes your planner data.
    - **`S.A.G.E-Portable-1.0.0.exe`**: no installation. Keep it anywhere (a folder, a USB drive) and double-click it.
 2. Run it. The installer lets you choose the folder, then offers to start S.A.G.E.
@@ -56,7 +58,7 @@ Requires Windows 10 or 11 (64-bit).
 **Requirements:** Windows 10 or 11 (64-bit), [Node.js](https://nodejs.org) **24 LTS** (recommended; 22.12 or newer works) and npm 10 or newer (npm 11 ships with Node 24). A `.nvmrc` file is included, so `nvm use` picks Node 24 automatically.
 
 ```
-git clone <this repository>
+git clone https://github.com/JohanJohney/SAGE.git
 cd SAGE
 npm ci
 npm start
@@ -84,11 +86,11 @@ The tests drive the real app in throwaway profiles and never touch your own data
 | `src/core/` | Pure logic with no screen or file access: migrations, XP ledger, achievements, quests, focus timer, stats, history, courses |
 | `src/main/` | Main-process services: backups, import/export, focus runtime, Windows startup |
 | `tests/` | `unit/` (pure logic) and `e2e/` (drives the real app) |
-| `docs/` | `DATA.md` (where data lives, migrations, restore) and the README screenshots |
+| `docs/` | `DATA.md` (where data lives, migrations, restore), `IMPLEMENTATION.md` (status), release notes and screenshots |
 | `design/` | Logo and wallpaper sources |
 | `tools/` | Icon builder and the script that regenerates the README screenshots |
 
-More: [CHANGELOG.md](CHANGELOG.md) and [IMPLEMENTATION.md](IMPLEMENTATION.md) (what is built, what is tested, and what is not).
+More: [CHANGELOG.md](CHANGELOG.md) and [IMPLEMENTATION.md](docs/IMPLEMENTATION.md) (what is built, what is tested, and what is not).
 
 ## Known limitations
 

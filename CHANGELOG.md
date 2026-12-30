@@ -58,5 +58,5 @@
 - Changing a Today-related setting (for example turning the daily quote off) now shows on Today immediately.
 
 ### Known limitations
-See IMPLEMENTATION.md: no Windows notification buttons, real start-with-Windows registration not verified across a real restart,
+See docs/IMPLEMENTATION.md: no Windows notification buttons, real start-with-Windows registration not verified across a real restart,
 no code signing, no custom sound file.
