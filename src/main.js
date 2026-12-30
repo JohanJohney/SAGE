@@ -5,7 +5,8 @@ const { execFile } = require('child_process');
 const Startup = require('./core/startup.js');
 const Security = require('./security.js');
 
-app.setAppUserModelId('com.sage.planner'); // needed for Windows notifications
+/* Windows ties the taskbar icon, name and notifications to this ID. Runs from source (npm start, the tests) are plain electron.exe, and Electron then drops an "Electron" Start Menu shortcut with this ID; Windows would use that shortcut's atom logo for the real app's taskbar button. So only the installed or portable app uses the real ID, and the automated tests set none. */
+if (process.env.SAGE_TEST !== '1') app.setAppUserModelId(app.isPackaged ? 'com.sage.planner' : 'com.sage.planner.dev');
 
 /* Every IPC handler below (and in main/*.js) only answers pages loaded from this app's own folder. */
 Security.guardIpc(ipcMain, __dirname);
@@ -31,6 +32,8 @@ if (!gotLock) app.quit();
 
 const ICON_ICO = path.join(__dirname, 'icon.ico');
 const ICON_PNG = path.join(__dirname, 'icon.png');
+/* Windows can only read a window icon from a real file, not from inside app.asar. Passing the path gave the plain Electron logo on the taskbar and in Alt-Tab, so hand Electron an image object instead. */
+const APP_ICON = (() => { const i = nativeImage.createFromPath(ICON_ICO); return i.isEmpty() ? nativeImage.createFromPath(ICON_PNG) : i; })();
 
 let win = null, widget = null, tray = null, pollTimer = null, host = null, focusRt = null;
 let quitting = false;
@@ -39,7 +42,7 @@ let quitting = false;
 // the folder is called "S.A.G.E." and Windows drops the trailing dot, so strip it ourselves or reads/writes fail
 const cfgFile = () => path.join(app.getPath('userData').replace(/\.+$/, ''), 'widget.json');
 // mode: 'island' = floating pill on top of everything, 'desk' = card that stays on the desktop behind windows
-const cfg = { visible: true, mode: 'island', island: { cx: null, y: null }, desk: { x: null, y: null } };
+const cfg = { visible: true, mode: 'island', island: { cx: null, y: null }, desk: { x: null, y: null }, trayHintShown: false };
 function loadCfg() {
   try {
     const s = JSON.parse(fs.readFileSync(cfgFile(), 'utf8'));
@@ -60,7 +63,7 @@ function createWindow(showWindow = true) {
     minHeight: 500,
     backgroundColor: '#030303',
     title: 'S.A.G.E.',
-    icon: ICON_ICO,
+    icon: APP_ICON,
     autoHideMenuBar: true,
     frame: false, // no grey Windows title bar; a slim one slides in when the mouse nears the top (see app-preload.js)
     webPreferences: { preload: path.join(__dirname, 'app-preload.js'), contextIsolation: true, sandbox: true, backgroundThrottling: false },
@@ -143,7 +146,7 @@ function createWidget() {
     skipTaskbar: true, alwaysOnTop: !desk,
     focusable: false, // clicking it never steals focus from the program you are using
     show: false,
-    icon: ICON_ICO,
+    icon: APP_ICON,
     title: 'S.A.G.E. widget',
     webPreferences: { preload: path.join(__dirname, 'widget-preload.js'), contextIsolation: true, sandbox: true, backgroundThrottling: false },
   });
@@ -236,6 +239,11 @@ function buildTray() {
     tray = new Tray(nativeImage.createFromPath(ICON_PNG).resize({ width: 16, height: 16 }));
     tray.setToolTip('S.A.G.E.');
     tray.on('click', showMain);
+    // Windows 11 hides new tray icons behind the ^ arrow. Say so once, so nobody has to hunt for it.
+    if (!cfg.trayHintShown && process.env.SAGE_TEST !== '1') {
+      cfg.trayHintShown = true; saveCfg();
+      try { tray.displayBalloon({ title: 'S.A.G.E. is running', content: 'Its icon is under the ^ arrow next to the clock. Drag it onto the taskbar to keep it in view. Right-click it for the widget and quit options.' }); } catch (e) {}
+    }
   }
   const shown = !!(widget && widget.isVisible());
   tray.setContextMenu(Menu.buildFromTemplate([
