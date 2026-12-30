@@ -162,9 +162,9 @@ async function trackDesk() {
   } finally { deskBusy = false; }
 }
 
-function createWidget() {
+/* where the widget goes in a given mode (remembers each mode's own position) */
+function widgetPlace(desk) {
   const wa = screen.getPrimaryDisplay().workArea;
-  const desk = isDesk();
   let x, y, w, h;
   if (desk) {
     w = DESK_SIZE.w; h = DESK_SIZE.h;
@@ -176,6 +176,12 @@ function createWidget() {
     if (cx == null || y == null || !onScreen(cx, y)) { cx = wa.x + wa.width / 2; y = wa.y + 10; }
     x = cx - w / 2;
   }
+  return { x: Math.round(x), y: Math.round(y), width: w, height: h };
+}
+
+function createWidget() {
+  const desk = isDesk();
+  const { x, y, width: w, height: h } = widgetPlace(desk);
   lastState = '';
   widget = new BrowserWindow({
     x: Math.round(x), y: Math.round(y), width: w, height: h,
@@ -192,7 +198,7 @@ function createWidget() {
   if (!desk) widget.setAlwaysOnTop(true, 'screen-saver');
   widget.loadFile(path.join(__dirname, 'widget.html'), { query: { mode: desk ? 'desk' : 'island' } });
   const me = widget;
-  widget.webContents.on('did-finish-load', () => { if (widget === me) { lastState = ''; pollState(); } });
+  widget.webContents.on('did-finish-load', () => { if (widget === me) { me.webContents.send('widget:mode', cfg.mode); lastState = ''; pollState(); } });
   widget.once('ready-to-show', () => { me.showInactive(); sendToBottom(); pollState(); });
   widget.on('closed', () => { if (widget === me) widget = null; });
 }
@@ -208,10 +214,22 @@ function setWidgetVisible(v) {
   buildTray();
 }
 
+/* Switching mode reuses the same window: resize, move, change the always-on-top level and tell the page. (Destroying and re-creating it took a second or two and could leave buttons dead when clicked quickly.) */
 function setMode(m) {
+  m = m === 'desk' ? 'desk' : 'island';
+  const changed = cfg.mode !== m;
   cfg.mode = m; cfg.visible = true; saveCfg();
-  if (widget) { const old = widget; widget = null; old.destroy(); }
-  createWidget();
+  if (!widget || widget.isDestroyed()) { widget = null; createWidget(); buildTray(); return; }
+  if (changed) {
+    const desk = m === 'desk';
+    deskRaised = false; deskHoverSince = 0; deskLeaveAt = 0;
+    if (desk) widget.setAlwaysOnTop(false); else widget.setAlwaysOnTop(true, 'screen-saver');
+    widget.setBounds(widgetPlace(desk));
+    widget.webContents.send('widget:mode', m);
+    lastState = ''; pollState();
+  }
+  widget.showInactive();
+  if (isDesk()) sendToBottom();
   buildTray();
 }
 

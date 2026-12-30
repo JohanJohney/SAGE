@@ -85,6 +85,8 @@ function init({ app, ipcMain, getWin }) {
     return { ok: saveConf() };
   });
 
+  const reloadSoon = w => setTimeout(() => { try { if (w && !w.isDestroyed()) w.webContents.reload(); } catch (e) {} }, 150);
+
   /** Restore: validate -> migrate -> back up the current data first -> replace -> reload. */
   ipcMain.handle('host:backups:restore', async (e, id) => {
     const s = store();
@@ -100,7 +102,8 @@ function init({ app, ipcMain, getWin }) {
     const w = getWin();
     if (!w) return { ok: false, error: 'The app window is not available.' };
     m.data.updated = Date.now();
-    await w.webContents.executeJavaScript(`localStorage.setItem('quest-planner', ${JSON.stringify(JSON.stringify(m.data))}); location.reload(); true`);
+    await w.webContents.executeJavaScript(`localStorage.setItem('quest-planner', ${JSON.stringify(JSON.stringify(m.data))}); true`);
+    reloadSoon(w);                                       // reload AFTER the answer has been delivered, so the caller always hears "ok"
     return { ok: true };
   });
 
@@ -197,7 +200,7 @@ function init({ app, ipcMain, getWin }) {
       return { ok: false, error: 'The import failed and was rolled back. Your data is unchanged.' };
     }
     pending = null;
-    await w.webContents.executeJavaScript('location.reload(); true');
+    reloadSoon(w);
     return { ok: true };
   });
   /* ---------------- about / diagnostics (local only) ---------------- */

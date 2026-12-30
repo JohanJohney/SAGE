@@ -1,7 +1,8 @@
 /* Achievements: definitions + engine (pure).
  * Artwork/icons are not decided yet (design on hold): each achievement just carries a stable `id` the art will key on.
- * Rules: unlock once, pay XP once (ledger key "ach:<id>"), never reversed, XP-based milestones use BASE task+habit XP only
- * (achievement/quest rewards can never chain into other XP milestones).
+ * Rules: unlock once, pay XP once (ledger key "ach:<id>"), XP-based milestones use BASE task+habit XP only
+ * (achievement/quest rewards can never chain into other XP milestones). If the work behind an achievement is undone or deleted so that
+ * its requirement is no longer met, revoke() takes the achievement back and reverses its XP; earning it again pays it again.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory(require('./progress.js'));
@@ -88,5 +89,22 @@
     return unlocked;
   }
 
-  return { DEFS, byId, XP, value, progressAll, evaluate };
+  /** Take back achievements whose requirement is no longer met. Mutates `s` and returns the revoked list. */
+  function revoke(s, now = new Date()) {
+    const gone = []; if (!s.achievements) return gone;
+    for (let pass = 0; pass < 5; pass++) {                          // losing XP can lower the level, so look again
+      const m = P.metrics(s, now); let any = false;
+      for (const d of DEFS) {
+        if (!s.achievements[d.id] || value(d, m) >= targetOf(d)) continue;
+        const tx = P.reverse(s, 'ach:' + d.id, { date: P.dstr(now), ts: +now });
+        delete s.achievements[d.id];
+        if (tx) { s.xp = Math.max(0, (s.xp || 0) + tx.xp); s.dayXp = Math.max(0, (s.dayXp || 0) + tx.xp); }
+        gone.push({ ...d }); any = true;
+      }
+      if (!any) break;
+    }
+    return gone;
+  }
+
+  return { DEFS, byId, XP, value, progressAll, evaluate, revoke };
 });

@@ -103,5 +103,35 @@ const dayOff = n => { const d = new Date(); d.setDate(d.getDate() + n); return `
     await a2.ev('location.reload()'); await a2.wait(2500);
     t.check('after a restart the setup does not come back', (await a2.ev("document.getElementById('sheet').hidden")) === true && (await a2.state()).setup === true);
   } catch (e) { t.check('skip flow ran', false, e.stack || e.message); } finally { await a2.close(); }
+
+  /* an install that already has data but never gave a name (for example one set up by an older version) gets a one-time welcome */
+  const p3 = fs.mkdtempSync(path.join(os.tmpdir(), 'sage-ob3-'));
+  const a3 = await launch({ profile: p3 });
+  try {
+    await a3.wait(1500);
+    await a3.ev("[...document.querySelectorAll('#sheet button')].find(b=>/Skip Setup/i.test(b.textContent)).click()"); await a3.wait(1200);
+    await a3.ev("SageUI.mutate(s=>{s.habits=[{id:'keep1',name:'Keep Me',icon:'x',days:[]}];delete s.welcomed;s.name=''})"); await a3.wait(500);
+    const before = await a3.state();
+    await a3.ev('location.reload()'); await a3.wait(3200);
+    const txt3 = () => a3.ev("document.getElementById('sheetbody').innerText");
+    t.check('existing data without a name: the planner opens and then offers a welcome (name + tour)', (await a3.ev("document.getElementById('sheet').hidden")) === false && /Welcome To S\.A\.G\.E\./i.test(await txt3()) && /Nothing you have saved is changed/i.test(await txt3()));
+    t.check('...it does not ask about habits or tasks', !(await a3.ev("!!document.querySelector('#sheet input[aria-label=Habit]')")));
+    await a3.ev("(()=>{const i=document.querySelector('#sheet input[aria-label=\"Your name\"]');i.value='Sam';i.dispatchEvent(new Event('input',{bubbles:true}))})()");
+    await a3.ev("[...document.querySelectorAll('#sheet button')].find(b=>/^Show Me Around$/.test(b.textContent.trim())).click()"); await a3.wait(300);
+    t.check('the tour follows', /Tour 1 Of 6/i.test(await txt3()));
+    for (let i = 0; i < 5; i++) { await a3.ev("[...document.querySelectorAll('#sheet button')].find(b=>/^Next$/.test(b.textContent.trim())).click()"); await a3.wait(120); }
+    await a3.ev("[...document.querySelectorAll('#sheet button')].find(b=>/^Done$/.test(b.textContent.trim())).click()"); await a3.wait(800);
+    const after = await a3.state();
+    t.check('the name is saved and shown, the welcome closes', after.name === 'Sam' && after.welcomed === true && (await a3.ev("document.getElementById('sheet').hidden")) === true && /Sam/.test(await a3.ev("document.getElementById('hello').textContent")));
+    t.check('nothing else was touched (habits, tasks, XP)', JSON.stringify(after.habits.map(h => h.name)) === JSON.stringify(before.habits.map(h => h.name)) && after.tasks.length === before.tasks.length && after.xp === before.xp);
+    await a3.ev('location.reload()'); await a3.wait(3200);
+    t.check('it never comes back', (await a3.ev("document.getElementById('sheet').hidden")) === true);
+    // "Not Now" also means never again
+    await a3.ev("SageUI.mutate(s=>{delete s.welcomed;s.name=''})"); await a3.ev('location.reload()'); await a3.wait(3200);
+    await a3.ev("[...document.querySelectorAll('#sheet button')].find(b=>/^Not Now$/.test(b.textContent.trim())).click()"); await a3.wait(700);
+    await a3.ev('location.reload()'); await a3.wait(3200);
+    t.check('"Not Now" closes it and it does not return', (await a3.ev("document.getElementById('sheet').hidden")) === true && (await a3.state()).welcomed === true);
+    t.check('no page errors', a3.errors.length === 0, a3.errors.join(' | '));
+  } catch (e) { t.check('welcome flow ran', false, e.stack || e.message); } finally { await a3.close(); }
   process.exit(t.done() ? 1 : 0);
 })();

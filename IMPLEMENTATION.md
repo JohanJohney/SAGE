@@ -79,7 +79,7 @@ S.A.G.E. started as a single-page Electron planner whose data had no version fie
 
 ## Conflicts / decisions
 1. Old XP has no per-transaction history. The existing balance became `xpBase`; only new transactions enter the ledger.
-2. Achievements stay earned if a task is later undone. Daily-quest rewards are reversible.
+2. Achievements and daily-quest rewards are both reversible: if the work behind an achievement is undone or deleted, the achievement and its XP are taken back, and earning it again pays it again (once).
 3. Merge-import never changes XP/achievements/quests (prevents duplicate rewards). Replace takes everything from the file.
 4. Habit creation dates were never stored, so habit statistics start at the first check-in.
 5. "Start of week" was left out on purpose: nothing uses it, and a setting with no effect would be fake.

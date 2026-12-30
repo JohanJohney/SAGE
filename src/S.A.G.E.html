@@ -203,6 +203,7 @@ function progressTick(){if(!window.SageQuests||!S.setup)return false;const now=n
  const q=SageQuests.sync(S,now);if(q.changes.length||Object.keys(S.quests||{}).length!==before)changed=true;
  const cel=window.SageUI&&SageUI.celebrate;
  for(const c of q.changes){if(c.type==='done')cel?cel({type:'quest',name:c.quest.name,xp:c.xp}):notify(`Quest complete: ${c.quest.name} +${c.xp} XP`);else if(c.type==='bonus')cel?cel({type:'quest-all',xp:c.xp}):notify(`All quests complete! +${c.xp} XP`)}
+ for(const a of SageAchievements.revoke(S,now)){changed=true;notify(`Achievement taken back: ${a.name} (-${a.xp} XP). The work behind it was undone.`)}
  for(const a of SageAchievements.evaluate(S,now)){changed=true;cel?cel({type:'achievement',def:a}):notify(`Achievement unlocked: ${a.name} (+${a.xp} XP)`)}
  const nr=SageStats.detectNewRecords(S,now);if(nr.length){changed=true;for(const r of nr.slice(0,2))cel?cel({type:'record',rec:r}):notify(`New personal record: ${r.name} - ${r.value} ${r.unit}`)}
  return changed}
@@ -378,7 +379,7 @@ $('examform').onsubmit=e=>{e.preventDefault();const c=$('course').value.trim(),d
 let setupOpen=false;
 function setup(){if(setupOpen)return;setupOpen=true;
  SageUI.onboard({logo:document.querySelector('header .mark').src,finish(r){
-  S.day=today();S.setup=true;S.nudge=r.nudge||'08:00';S.name=(r.name||'').trim().slice(0,30);
+  S.day=today();S.setup=true;S.welcomed=true;S.nudge=r.nudge||'08:00';S.name=(r.name||'').trim().slice(0,30);
   const defaults=['Workout','Study 1 hour','No phone first 30 minutes'];
   const habits=r.skipped?defaults:(r.habits||[]);
   S.habits=habits.slice(0,8).map(n=>({id:uid(),name:String(n).trim().slice(0,60),icon:guessIcon(n),days:[]}));
@@ -387,6 +388,10 @@ function setup(){if(setupOpen)return;setupOpen=true;
   if(!mine.length)for(const[title,est,tag]of[['Sample: open your syllabus and note due dates',15,0],['Sample: clear your desk',15,1],['Sample: reply to one email',30,2]])S.tasks.push({id:uid(),title,est,tag,rolled:0,done:false,sample:true});
   for(const x of(r.exams||[]))if(x.date>S.day)S.exams.push({id:uid(),course:x.course.slice(0,40),date:x.date});
   S.retroDone=true;genStudy();sortDay();$('sheet').hidden=true;$('sheet').classList.remove('ob');setupOpen=false;askNotify();progressTick();save();render()}})}
+/* An install that was set up before names existed (or by an older version) gets one friendly welcome: its name and a short tour. Nothing else is changed, and it only ever happens once. */
+let welcomeOpen=false;
+function maybeWelcome(){if(welcomeOpen||!S.setup||S.name||S.welcomed||!window.SageUI||!SageUI.welcome)return;welcomeOpen=true;
+ SageUI.welcome({logo:document.querySelector('header .mark').src,finish(r){welcomeOpen=false;S.welcomed=true;if(r&&r.name)S.name=String(r.name).trim().slice(0,30);$('sheet').hidden=true;$('sheet').classList.remove('ob');save();render()}})}
 let stuckId='';
 function stuck(){if(!S.setup)return;const t=active().find(t=>!t.done&&t.rolled>=3);
  if(!t){if(stuckId){stuckId='';$('sheet').hidden=true}return}
@@ -443,7 +448,7 @@ function beginNow(data){if(data)S=Object.assign(fresh(),JSON.parse(JSON.stringif
   if(!S.retroDone){const u=SageAchievements.evaluate(S,now,{retro:true});S.retroDone=true;needPersist=true;
    if(u.length)alertKeep(`${u.length} achievement${u.length>1?"s were":" was"} unlocked from your past activity: ${u.map(x=>x.name).join(", ")}.`)}
   SageQuests.sync(S,now)}
- ready=true;if(S.setup&&rollover())save();else if(needPersist){needPersist=false;local()}render();stuck();tick()}
+ ready=true;if(S.setup&&rollover())save();else if(needPersist){needPersist=false;local()}render();stuck();tick();setTimeout(maybeWelcome,700)}
 async function begin(data){beginNow(await prepare(data))}
 function cached(){try{return JSON.parse(localStorage.getItem('quest-planner'))}catch(e){return null}}
 function offline(){warn('Saving on this device only.');begin(cached())}

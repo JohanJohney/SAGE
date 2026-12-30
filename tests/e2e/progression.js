@@ -30,7 +30,7 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
     }
     s = await app.state();
     t.check('undo/redo x5 returns to exactly the same XP', s.xp === settled, `before=${settled} after=${s.xp}`);
-    t.check('undo/redo never re-pays the achievement', s.ledger.filter(x => x.key === 'ach:first-ripple' && !x.reverses).length === 1 && Object.keys(s.achievements).length >= 1);
+    t.check('undo/redo never pays the achievement twice (it is taken back on undo and paid again on redo)', s.ledger.filter(x => x.key === 'ach:first-ripple' && !x.reverses && !s.ledger.some(r => r.reverses === x.id)).length === 1 && !!s.achievements['first-ripple']);
     t.check('ledger still reconciles after repeated undo/redo', reconciles(s));
     t.check('events: only one live completion for the task', s.activity.filter(e => e.type === 'task' && !e.undone).length === 1 && s.activity.filter(e => e.type === 'task' && e.undone).length === 5);
 
@@ -39,7 +39,7 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
     for (let i = 0; i < 4; i++) { await app.click('#habits .cbx'); await app.wait(350); }
     s = await app.state();
     t.check('habit toggled an even number of times: habit XP nets to zero', habitXp(s) === 0 && reconciles(s), `habitXp=${habitXp(s)}`);
-    t.check('New Seed was unlocked once and stays unlocked (permanent by design)', !!s.achievements['new-seed'] && s.ledger.filter(x => x.key === 'ach:new-seed' && !x.reverses).length === 1);
+    t.check('with the habit unchecked again, New Seed is taken back too (no XP left behind)', !s.achievements['new-seed'] && s.ledger.filter(x => x.key === 'ach:new-seed' && !x.reverses && !s.ledger.some(r => r.reverses === x.id)).length === 0);
 
     // ---- clear the whole day then undo
     for (let i = 0; i < 3; i++) { await app.click('#now .pri'); await app.wait(450); }
@@ -51,7 +51,7 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
     await app.click('#habits .cbx.on'); await app.wait(400);
     s = await app.state();
     t.check('un-clearing reverses the bonus and still reconciles', !s.bonus && reconciles(s) && s.ledger.some(x => x.reverses));
-    t.check('achievements stay unlocked after undoing the day', !!s.achievements['a-calm-morning']);
+    t.check('undoing the cleared day takes A Calm Morning back', !s.achievements['a-calm-morning'] && reconciles(s));
 
     // ---- exam prep tracking for Exam Guardian
     const d = new Date(Date.now() + 5 * 864e5); const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

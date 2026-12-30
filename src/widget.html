@@ -69,12 +69,11 @@
 <script>
 const $ = id => document.getElementById(id);
 const api = window.sageWidget;
-const DESK = new URLSearchParams(location.search).get('mode') === 'desk';
-const COLLAPSED_W = 300, OPEN_W = DESK ? 340 : 360;
+let DESK = new URLSearchParams(location.search).get('mode') === 'desk';
+const COLLAPSED_W = 300, openW = () => (DESK ? 340 : 360);
 let st = null, fs = null, expanded = DESK, dragging = false, leaveTimer;
-document.body.classList.toggle('desk', DESK);
-$('mode').textContent = DESK ? 'Island Mode' : 'Pin To Desktop';
-if (DESK) $('hide').style.display = 'none';
+function applyMode() { document.body.classList.toggle('desk', DESK); $('mode').textContent = DESK ? 'Island Mode' : 'Pin To Desktop'; $('hide').style.display = DESK ? 'none' : ''; }
+applyMode();
 const A = s => String(s).replace(/\band\b/gi, '&');
 const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = A(text); return e; };
 const fmt = ms => { ms = Math.max(0, Math.round(ms / 1000)); const hh = Math.floor(ms / 3600), mm = Math.floor(ms % 3600 / 60), ss = ms % 60, p = n => String(n).padStart(2, '0'); return hh ? `${hh}:${p(mm)}:${p(ss)}` : `${p(mm)}:${p(ss)}`; };
@@ -143,13 +142,12 @@ function render() {
   }
   fit();
 }
-function fit() { requestAnimationFrame(() => { const z = zoom(); api.resize((expanded ? OPEN_W : COLLAPSED_W) * z, Math.ceil($('pill').getBoundingClientRect().height)); }); }
+function fit() { requestAnimationFrame(() => { const z = zoom(); api.resize((expanded ? openW() : COLLAPSED_W) * z, Math.ceil($('pill').getBoundingClientRect().height)); }); }
 function setExpanded(v) { if (DESK || expanded === v) return; expanded = v; render(); }
 
-if (!DESK) {
-  $('pill').addEventListener('mouseenter', () => { clearTimeout(leaveTimer); setExpanded(true); });
-  document.documentElement.addEventListener('mouseleave', () => { clearTimeout(leaveTimer); leaveTimer = setTimeout(() => { if (!dragging) setExpanded(false); }, 400); });
-}
+$('pill').addEventListener('mouseenter', () => { if (DESK) return; clearTimeout(leaveTimer); setExpanded(true); });
+document.documentElement.addEventListener('mouseleave', () => { if (DESK) return; clearTimeout(leaveTimer); leaveTimer = setTimeout(() => { if (!dragging) setExpanded(false); }, 400); });
+api.onMode(m => { DESK = m === 'desk'; clearTimeout(leaveTimer); expanded = DESK; applyMode(); render(); });
 $('open').onclick = () => api.action('open'); $('hide').onclick = () => api.action('hide'); $('x').onclick = () => api.action('hide'); $('txt').onclick = () => api.action('open');
 $('mode').onclick = () => api.action(DESK ? 'mode:island' : 'mode:desk');
 const grip = $('grip'); let sx = 0, sy = 0;

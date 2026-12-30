@@ -32,6 +32,11 @@
 - Fixed the plain Electron logo on the taskbar button.
 - The tray icon now explains once where Windows hides it.
 
+### Fixes
+- **Undo now takes back everything.** Undoing a task or habit also takes back any achievement it had earned (and its XP). Before, the achievement XP stayed, and repeated complete-and-undo could even earn "XP in one day" achievements. Redoing pays them again, once.
+- Switching the widget between Island and Desktop is now almost instant (about 50 ms instead of 300+ ms plus the page reloading) because it reuses the same window; quick repeated clicks can no longer leave the controls stuck.
+- Installs that already have data but never gave a name get a one-time welcome (name and tour); nothing else is changed.
+
 ### Security and platform
 - Runs on Electron 45 (was 33, which no longer receives security fixes) and builds with electron-builder 26.
 - Links open in the browser only if they are http, https or mailto; every other link type and every navigation away from the app is refused.

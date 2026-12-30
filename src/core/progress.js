@@ -97,7 +97,12 @@
     // today's tasks done before the upgrade have no events: never count fewer than what is actually ticked
     if (today) { const r = row(today); const doneNow = (s.tasks || []).filter(t => t.done).length; if (doneNow > r.tasks) r.tasks = doneNow; }
     for (const h of s.habits || []) for (const d of h.days || []) row(d).habits++;
-    for (const t of ledger(s)) { const r = row(t.date); r.xp += (r.legacy ? 0 : t.xp); if (t.src === 'task' || t.src === 'habit') r.baseXp += t.xp; }
+    const byId = {}; for (const t of ledger(s)) byId[t.id] = t;
+    for (const t of ledger(s)) {
+      const r = row(t.date); r.xp += (r.legacy ? 0 : t.xp);
+      if (t.src === 'task' || t.src === 'habit') r.baseXp += t.xp;
+      else if (t.src === 'reversal' && t.reverses && byId[t.reverses] && (byId[t.reverses].src === 'task' || byId[t.reverses].src === 'habit')) row(byId[t.reverses].date).baseXp += t.xp;   // an undone task or habit no longer counts toward that day's base XP
+    }
     for (const x of s.sessions || []) {
       if (x.kind !== 'focus') continue;
       const r = row(x.date); const min = (x.seconds || 0) / 60;

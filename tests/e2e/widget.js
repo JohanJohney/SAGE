@@ -45,8 +45,38 @@ async function inspector(port) {
     i = await info();
     t.check('switching back to island floats it on top again', i && i.visible && i.top, JSON.stringify(i));
 
+    /* ---------- speed: the mode changes inside the same window ---------- */
+    const winCount = async () => Number(await insp.ev("return E.BrowserWindow.getAllWindows().filter(w=>w.getTitle()==='S.A.G.E. widget').length"));
+    const wid1 = await insp.ev("return W().id");
+    const pageMode = async () => { const w = await widgetText(); const r = (await w.send('Runtime.evaluate', { expression: "document.body.classList.contains('desk')?'desk':'island'", returnByValue: true })).result.value; w.close(); return r; };
+    const timeTo = async (mode) => { const t0 = Date.now(); await app.ev(`sageHost.widget.setMode('${mode}')`); while (Date.now() - t0 < 5000) { const b = JSON.parse(await insp.ev("return JSON.stringify(W().getBounds())")); if (await pageMode() === mode && (mode === 'desk' ? b.height > 60 : b.height < 70)) return Date.now() - t0; await app.wait(40); } return 99999; };
+    await app.wait(600);
+    const toDesk = await timeTo('desk'), toIsland = await timeTo('island');
+    t.check(`switching island -> desktop and back is quick (${toDesk} ms and ${toIsland} ms; about 340 ms before)`, toDesk < 900 && toIsland < 900);
+    t.check('it is the same window all along (nothing is destroyed and rebuilt)', Number(await insp.ev("return W().id")) === Number(wid1) && (await winCount()) === 1);
+
+    /* ---------- hammering the controls never leaves it stuck ---------- */
+    const ops = ["sageHost.widget.setMode('desk')", "sageHost.widget.setMode('island')", "sageHost.widget.setVisible(false)", "sageHost.widget.setVisible(true)"];
+    let seed = 7; const rnd = n => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed % n; };
+    const pending = []; for (let k = 0; k < 60; k++) pending.push(app.ev(ops[rnd(4)] + '.then(()=>1)'));
+    const settled = await Promise.race([Promise.all(pending).then(() => 'done'), app.wait(15000).then(() => 'timeout')]);
+    t.check('60 rapid mode / on / off requests all complete', settled === 'done');
+    await app.ev("sageHost.widget.setMode('island')"); await app.wait(800);
+    t.check('afterwards there is still exactly one widget window and it has the state we last asked for', (await winCount()) === 1 && (await pageMode()) === 'island' && (await info()).visible === true, JSON.stringify(await info()));
+    await app.ev("sageHost.widget.setMode('desk')"); await app.wait(700);
+    t.check('and the next switch still works at once', (await pageMode()) === 'desk' && (await info()).b.height > 60);
+    // the page itself is alive: its buttons still react
+    const wp = await widgetText();
+    const clicked = (await wp.send('Runtime.evaluate', { expression: "(()=>{const b=document.getElementById('mode');const before=b.textContent;b.dispatchEvent(new MouseEvent('click',{bubbles:true}));return before})()", returnByValue: true })).result.value; wp.close();
+    await app.wait(800);
+    t.check('the widget buttons still respond after all that (Island Mode button switches it)', /Island Mode/i.test(clicked) && (await pageMode()) === 'island');
+    // the sidebar switch in the app, clicked fast
+    for (const k of ['desk', 'island', 'off', 'island', 'desk', 'island']) { await app.ev(`document.querySelector('#widgetbtn [data-w=${k}]').click()`); await app.wait(60); }
+    await app.wait(1500);
+    t.check('the sidebar switch ends in the right state after being clicked quickly', (await app.ev("(document.querySelector('#widgetbtn [aria-pressed=true]')||{dataset:{}}).dataset.w")) === 'island' && (await info()).visible === true && (await winCount()) === 1);
+
     /* ---------- desktop mode: lift over the desktop, never over app windows ---------- */
-    await app.ev("sageHost.widget.setMode('desk')"); await app.wait(3000);
+    await app.ev("sageHost.widget.setMode('desk')"); await app.wait(1200);
     const placeCursorOnWidget = async probe => insp.ev(`const b=W().getBounds();T.cursor={x:b.x+Math.round(b.width/2),y:b.y+Math.round(b.height/2)};T.probe=${JSON.stringify(probe)};T.log.length=0;return 1`);
     await placeCursorOnWidget('Chrome_WidgetWin_1'); await app.wait(1500);
     i = await info(); const log1 = await insp.ev("return JSON.stringify(T.log)");

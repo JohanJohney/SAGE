@@ -32,12 +32,45 @@ test('first task unlocks First Ripple once, pays 10 XP once, even if evaluated r
   assert.equal(s.xp, 10);
 });
 
-test('undoing and redoing a task never re-pays an achievement; the unlock stays', () => {
+const sumXp = s => s.ledger.reduce((n, t) => n + t.xp, 0);
+
+test('undoing the task behind an achievement takes the achievement and its XP back; redoing pays it once again', () => {
   const s = mk(); const t = task('a'); doTask(s, t); A.evaluate(s, NOW);
-  P.undoTask(s, 'a'); assert.deepEqual(A.evaluate(s, NOW), []);
-  assert.ok(s.achievements['first-ripple']);
-  doTask(s, t); assert.deepEqual(A.evaluate(s, NOW), []);
-  assert.equal(s.xp, 10);
+  assert.equal(s.xp, 10); assert.ok(s.achievements['first-ripple']);
+  P.undoTask(s, 'a');
+  assert.deepEqual(ids(A.revoke(s, NOW)), ['first-ripple']);
+  assert.equal(s.achievements['first-ripple'], undefined); assert.equal(s.xp, 0); assert.equal(s.dayXp, 0);
+  assert.equal(P.reconcile(s).ok, true);
+  assert.deepEqual(A.revoke(s, NOW), [], 'nothing left to take back');
+  doTask(s, t); assert.deepEqual(ids(A.evaluate(s, NOW)), ['first-ripple']);
+  assert.equal(s.xp, 10); assert.equal(P.active(s, 'ach:first-ripple').xp, 10);
+  assert.equal(P.reconcile(s).ok, true);
+});
+
+test('achievements that are still earned are never taken back', () => {
+  const s = mk(); doTask(s, task('a')); doTask(s, task('b')); A.evaluate(s, NOW);
+  P.undoTask(s, 'b'); assert.deepEqual(A.revoke(s, NOW), []); assert.ok(s.achievements['first-ripple']);
+});
+
+test('completing and undoing over and over can never farm XP, levels or "XP in one day" achievements', () => {
+  const s = mk(); const big = task('big', { est: 120, tag: 0 });     // 100 base + 100 priority bonus per completion
+  for (let i = 0; i < 30; i++) {
+    doTask(s, big);
+    P.award(s, { key: 'task:' + i, src: 'task', ref: 'big', xp: 100, date: '2026-12-29' }); s.xp += 100; P.award(s, { key: 'prio:' + i, src: 'priority', ref: 'big', xp: 100, date: '2026-12-29' }); s.xp += 100;
+    A.evaluate(s, NOW);
+    P.undoTask(s, 'big'); for (const k of ['task:' + i, 'prio:' + i]) { const tx = P.reverse(s, k, { date: '2026-12-29' }); if (tx) s.xp += tx.xp; }
+    A.revoke(s, NOW);
+  }
+  assert.equal(s.xp, 0, 'every point was taken back'); assert.deepEqual(Object.keys(s.achievements), []); assert.equal(sumXp(s), 0);
+  assert.equal(P.metrics(s, NOW).baseXpBestDay, 0, 'reversed XP no longer counts toward the best day');
+  assert.equal(P.levelOf(s.xp), 1);
+});
+
+test('"base XP in one day" drops when an award is reversed, even if the reversal happens on a later day', () => {
+  const s = mk(); P.award(s, { key: 'task:x', src: 'task', ref: 'x', xp: 60, date: '2026-12-28' }); s.xp += 60;
+  assert.equal(P.metrics(s, NOW).baseXpBestDay, 60);
+  const tx = P.reverse(s, 'task:x', { date: '2026-12-29', ts: +NOW }); s.xp += tx.xp;
+  assert.equal(P.metrics(s, NOW).baseXpBestDay, 0);
 });
 
 test('retroactive unlocks from legacy history are flagged, paid once and dated today (not backfilled)', () => {

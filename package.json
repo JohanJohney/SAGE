@@ -12,7 +12,7 @@
   "scripts": {
     "start": "electron .",
     "dist": "electron-builder --win portable nsis --x64",
-    "test": "node --test \"tests/unit/*.test.js\" && node tests/e2e/baseline.js && node tests/e2e/data-safety.js && node tests/e2e/import-export.js && node tests/e2e/progression.js && node tests/e2e/focus.js && node tests/e2e/app-api.js && node tests/e2e/startup.js && node tests/e2e/ui.js && node tests/e2e/onboarding.js && node tests/e2e/security.js && node tests/e2e/widget.js",
+    "test": "node --test \"tests/unit/*.test.js\" && node tests/e2e/baseline.js && node tests/e2e/data-safety.js && node tests/e2e/import-export.js && node tests/e2e/progression.js && node tests/e2e/focus.js && node tests/e2e/app-api.js && node tests/e2e/startup.js && node tests/e2e/ui.js && node tests/e2e/onboarding.js && node tests/e2e/security.js && node tests/e2e/widget.js && node tests/e2e/xp-farming.js",
     "test:unit": "node --test \"tests/unit/*.test.js\"",
     "icons": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/make-icons.ps1",
     "dist:portable": "electron-builder --win portable --x64",

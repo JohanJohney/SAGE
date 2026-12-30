@@ -50,9 +50,9 @@
   }
 
   function run(opts) {
-    const tour = opts.mode === 'tour';
+    const tour = opts.mode === 'tour', welcome = opts.mode === 'welcome';      // welcome: for an existing install that never gave a name: name + tour, nothing else is touched
     const data = { name: '', habits: ['Workout', 'Study 1 Hour', 'No Phone First 30 Minutes'], tasks: [{ title: '', est: 30, tag: 1 }, { title: '', est: 30, tag: 1 }, { title: '', est: 30, tag: 1 }], exams: [{ course: '', date: '' }], nudge: '08:00' };
-    const steps = tour ? SLIDES.map((_, i) => ({ kind: 'slide', i })) : [{ kind: 'name' }, { kind: 'habits' }, { kind: 'tasks' }, ...SLIDES.map((_, i) => ({ kind: 'slide', i })), { kind: 'last' }];
+    const steps = tour ? SLIDES.map((_, i) => ({ kind: 'slide', i })) : welcome ? [{ kind: 'name' }, ...SLIDES.map((_, i) => ({ kind: 'slide', i }))] : [{ kind: 'name' }, { kind: 'habits' }, { kind: 'tasks' }, ...SLIDES.map((_, i) => ({ kind: 'slide', i })), { kind: 'last' }];
     let at = 0;
     const close = () => { sheet().hidden = true; sheet().classList.remove('ob'); };
     const lastStep = steps.length - 1;
@@ -60,7 +60,7 @@
     function frame(content, { next, nextLabel, back = at > 0, skipTour, skipAll, err }) {
       const pct = Math.round((at + 1) / steps.length * 100);
       const nav = h('div', { class: 'row wrap', style: 'justify-content:space-between;margin-top:6px;gap:8px' },
-        h('div', { class: 'row', style: 'gap:8px' }, back ? btn('Back', () => { at--; draw(); }) : null, skipTour ? btn('Skip Tour', () => { at = lastStep; draw(); }, 'lnk') : null, skipAll ? btn('Skip Setup', () => opts.finish({ skipped: true }), 'lnk') : null),
+        h('div', { class: 'row', style: 'gap:8px' }, back ? btn('Back', () => { at--; draw(); }) : null, skipTour ? btn('Skip Tour', () => { if (welcome) opts.finish({ name: data.name }); else { at = lastStep; draw(); } }, 'lnk') : null, skipAll ? btn(welcome ? 'Not Now' : 'Skip Setup', () => opts.finish({ skipped: true }), 'lnk') : null),
         btn(nextLabel || 'Continue', next, 'go'));
       return [h('div', { class: 'bar', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': pct, 'aria-label': 'Setup progress' }, h('i', { style: `width:${pct}%` })), ...content, err ? h('div', { class: 'red', role: 'alert' }, err) : null, nav];
     }
@@ -72,8 +72,8 @@
         const name = h('input', { type: 'text', maxlength: 30, placeholder: 'Your first name', 'aria-label': 'Your name', autocomplete: 'given-name' }); name.value = data.name;
         const next = () => { const v = name.value.trim(); if (!v) { draw('Please enter your name so S.A.G.E. knows what to call you.'); return; } data.name = v; go(); };
         name.onkeydown = e => { if (e.key === 'Enter') next(); };
-        nodes = frame([h('img', { class: 'welcome', alt: '', src: opts.logo }), h('h3', { style: 'text-align:center;margin:0' }, 'Welcome To S.A.G.E.'), h('div', { class: 'mute', style: 'text-align:center' }, 'Smart Assistant for Guidance & Efficiency. A planner that turns your day into progress. Setup takes about two minutes.'),
-          h('label', { for: 'ob-name' }, 'What Should We Call You?'), (name.id = 'ob-name', name)], { next, nextLabel: 'Get Started', back: false, skipAll: true, err });
+        nodes = frame([h('img', { class: 'welcome', alt: '', src: opts.logo }), h('h3', { style: 'text-align:center;margin:0' }, 'Welcome To S.A.G.E.'), h('div', { class: 'mute', style: 'text-align:center' }, welcome ? 'Your planner is ready. Tell us what to call you, then take a one-minute tour of what S.A.G.E. can do. Nothing you have saved is changed.' : 'Smart Assistant for Guidance & Efficiency. A planner that turns your day into progress. Setup takes about two minutes.'),
+          h('label', { for: 'ob-name' }, 'What Should We Call You?'), (name.id = 'ob-name', name)], { next, nextLabel: welcome ? 'Show Me Around' : 'Get Started', back: false, skipAll: true, err });
         setTimeout(() => name.focus(), 30);
       } else if (st.kind === 'habits') {
         const list = h('div', { class: 'stack', style: 'gap:8px' });
@@ -89,8 +89,8 @@
           return h('div', { class: 'ob-task' }, title, est, pri); });
         nodes = frame([h('h3', { style: 'margin:0' }, 'Your First Tasks'), h('div', { class: 'mute' }, 'Add a few things for today. Leave them blank and S.A.G.E. will add three small sample tasks you can delete.'), h('div', { class: 'stack', style: 'gap:10px' }, ...rows)], { next: go });
       } else if (st.kind === 'slide') {
-        const isLast = tour && at === lastStep;      // in setup the last step is "Last Touches", never a slide
-        nodes = frame([slide(SLIDES[st.i], st.i, SLIDES.length)], { next: isLast ? close : go, nextLabel: isLast ? 'Done' : 'Next', skipTour: !tour, back: at > 0 });
+        const isLast = (tour || welcome) && at === lastStep;      // in setup the last step is "Last Touches", never a slide
+        nodes = frame([slide(SLIDES[st.i], st.i, SLIDES.length)], { next: isLast ? (welcome ? () => opts.finish({ name: data.name }) : close) : go, nextLabel: isLast ? 'Done' : 'Next', skipTour: !tour, back: at > 0 });
       } else {
         const time = h('input', { type: 'time', value: data.nudge, id: 'ob-time', 'aria-label': 'Morning nudge time' }); time.onchange = () => { data.nudge = time.value || '08:00'; };
         const exRows = h('div', { class: 'stack', style: 'gap:8px' });
@@ -107,4 +107,5 @@
 
   SageUI.onboard = opts => run({ ...opts, mode: 'setup' });
   SageUI.tour = () => run({ mode: 'tour' });
+  SageUI.welcome = opts => run({ ...opts, mode: 'welcome' });
 })();
