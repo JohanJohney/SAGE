@@ -10,10 +10,10 @@ Manrope is licensed under the SIL Open Font License, Version 1.1, which has no R
 [`src/fonts/OFL.txt`](src/fonts/OFL.txt) and ships with the font. The font is used as published (subsetting only); it has not been redesigned.
 ## Electron and Chromium, MIT and various open source licenses
 The packaged application runs on [Electron](https://www.electronjs.org) (MIT License, Copyright (c) Electron contributors and GitHub Inc.),
-which includes Chromium and Node.js. Their licenses are shipped with the application build as `LICENSE` and `LICENSES.chromium.html`.
+which includes Chromium and Node.js. Their licenses are shipped with the application build as `LICENSE.electron.txt` and `LICENSES.chromium.html`.
 
 ## Build tooling (not distributed inside the app)
-[electron-builder](https://www.electron.build) (MIT) is used only to create the portable `.exe`.
+[electron-builder](https://www.electron.build) (MIT) is used to create the installer and the portable `.exe`. The installer is built with [NSIS](https://nsis.sourceforge.io) (zlib/libpng license).
 
 ## Artwork
 The logo, emblem and wallpapers in `design/` and `src/images/` are original S.A.G.E. branding, not third-party material. They are covered by [ASSETS_LICENSE.md](ASSETS_LICENSE.md).

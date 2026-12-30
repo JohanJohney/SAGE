@@ -23,7 +23,10 @@
     "productName": "S.A.G.E.",
     "copyright": "Copyright © 2026 Johan Johney",
     "files": [
-      "src/**/*"
+      "src/**/*",
+      "LICENSE",
+      "ASSETS_LICENSE.md",
+      "THIRD_PARTY_NOTICES.md"
     ],
     "win": {
       "icon": "src/icon.ico",

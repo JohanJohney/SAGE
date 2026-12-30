@@ -36,9 +36,9 @@ S.A.G.E. is an independent engineering and AI-assisted product development proje
    - **`S.A.G.E-Setup-1.0.0.exe`** (recommended): a normal installer. It installs for your user only (no administrator rights needed), adds Start Menu and Desktop shortcuts, and can be removed from Windows Settings. Uninstalling never deletes your planner data.
    - **`S.A.G.E-Portable-1.0.0.exe`**: no installation. Keep it anywhere (a folder, a USB drive) and double-click it.
 2. Run it. The installer lets you choose the folder, then offers to start S.A.G.E.
+3. The first time you open it, a short setup asks for your name, a few habits and tasks, and shows a tour of what S.A.G.E. does.
 
 Both versions use the same data folder, so you can switch between them without losing anything. The installer is the better choice for daily use: Windows keeps the taskbar icon, the tray icon position and "Start with Windows" settings because the app always lives in the same place. The portable version looks like a new program to Windows on every launch, so its tray icon goes back under the ^ arrow each time.
-3. The first time you open it, a short setup asks for your name, a few habits and tasks, and shows a tour of what S.A.G.E. does.
 
 **Windows may warn you.** The app is not code-signed, so SmartScreen can show "Windows protected your PC". Choose **More info**, then **Run anyway**. You can read all of the source here and build it yourself (below) if you prefer.
 

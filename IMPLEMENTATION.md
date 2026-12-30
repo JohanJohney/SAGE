@@ -6,9 +6,9 @@ Status key
 - [ ] not built
 
 ## Test results (run `npm test`, about three minutes)
-- 159 unit tests (pure logic).
-- 343 end-to-end checks across 10 suites that drive the real Electron app in throwaway profiles:
-  baseline 23, data-safety 21, import-export 28, progression 29, focus 29, app-api 45, startup 11, ui 110, onboarding 28, security 19.
+- 167 unit tests (pure logic).
+- 394 end-to-end checks across 12 suites that drive the real Electron app in throwaway profiles:
+  baseline 23, data-safety 21, import-export 28, progression 29, focus 29, app-api 45, startup 11, ui 116, onboarding 41, security 19, widget 25, xp-farming 7.
 - Latest run: every suite passed. Tests use throwaway profiles and never touch real user data.
 - The packaged exe was smoke-tested in an isolated profile: wallpaper, logo, Manrope font, all 11 screens and the host API load.
 - Not covered by automation: how the design looks to a human eye. Screenshots were reviewed by hand at desktop and phone width,
@@ -18,8 +18,8 @@ Status key
 S.A.G.E. started as a single-page Electron planner whose data had no version field and no automated tests. Version 1.0.0 adds versioned data with safe migration, the engines and screens listed below, and the test suites above.
 
 ## First-run setup & tour
-- [x] New installs open a setup wizard: name, habits, first tasks, a six-slide tour, then a morning nudge time and optional exams. Skip Setup gives a working default planner; Back keeps answers; a name is required unless skipped; the tour can be replayed from Settings > About (28 end-to-end checks in `tests/e2e/onboarding.js`)
-- [~] Existing installs never see the wizard. If an older install never saved a name, the greeting shows the fallback "Friend"; set the name in Settings > General
+- [x] New installs open a setup wizard: name, habits, first tasks, a six-slide tour, then a morning nudge time and optional exams. Skip Setup gives a working default planner; Back keeps answers; a name is required unless skipped; the tour can be replayed from Settings > About (41 end-to-end checks in `tests/e2e/onboarding.js`)
+- [x] Existing installs keep their data and do not see the full wizard. An install that never saved a name gets a one-time welcome (name and tour). Settings > About can start setup over after saving a restore point
 
 ## Design (new koi pond identity)
 - [x] Koi-pond palette and wallpaper (desktop and phone), rounded koi app icon (tile corners 22.5%), new logo in the sidebar

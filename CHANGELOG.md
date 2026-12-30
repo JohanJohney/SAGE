@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased: koi pond redesign + gamified productivity upgrade
+## 1.0.0: first public release
 
 ### Design
 - New koi pond look: navy wallpaper (desktop and phone), teal/cyan accents, new logo, rounded koi app icon. Glass panels and Manrope stay.
@@ -48,7 +48,7 @@
 - Runs on Electron 45 (was 33, which no longer receives security fixes) and builds with electron-builder 26.
 - Links open in the browser only if they are http, https or mailto; every other link type and every navigation away from the app is refused.
 - Only app pages can talk to the main process, only notifications are permitted, and the main page has a Content-Security-Policy that blocks all network access.
-- pm ci then pm start works on Node 22.12 or newer (24 LTS recommended).
+- `npm ci` then `npm start` works on Node 22.12 or newer (24 LTS recommended).
 
 ### Fixed while testing
 - A first-ever value (for example your first completed task) is no longer celebrated as a "personal record".
@@ -58,5 +58,5 @@
 - Changing a Today-related setting (for example turning the daily quote off) now shows on Today immediately.
 
 ### Known limitations
-See IMPLEMENTATION.md: no Windows notification buttons, real start-with-Windows registration not verified on a real machine,
-no installer, no custom sound file.
+See IMPLEMENTATION.md: no Windows notification buttons, real start-with-Windows registration not verified across a real restart,
+no code signing, no custom sound file.
