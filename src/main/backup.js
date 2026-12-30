@@ -13,7 +13,7 @@ const Migrate = require('../core/migrate.js');
 const FORMAT = 'sage-backup';
 const AUTO = 'daily';
 const SAFETY_KEEP = 10;
-const TYPES = ['daily', 'manual', 'pre-migration', 'pre-import', 'pre-restore', 'pre-delete'];
+const TYPES = ['daily', 'manual', 'pre-migration', 'pre-import', 'pre-restore', 'pre-delete', 'pre-reset'];
 
 const pad = n => String(n).padStart(2, '0');
 const localDate = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;

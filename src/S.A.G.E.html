@@ -579,7 +579,9 @@ Object.assign(ICO,{
 });
 window.SageUI={h,btn,ico,icons:ICO,A,toast,notify,confetti,go,registerView,setLive,refresh:()=>render(),read:()=>S,view:()=>view,uid,today,nice,parse,shift,diff,levelOf,need,titleOf,XP,TAGS,EST,ESTL,
  onRender:f=>renderHooks.push(f),save:()=>save(),mutate(fn){const r=fn(S);save();render();return r},replaceState(next){S=next;save();render()},progressTick:()=>{if(progressTick())save()},
- host:host,nm,streakOf,order};
+ host:host,nm,streakOf,order,
+ startOver:async()=>{if(host){const b=await host.backup('pre-reset',JSON.stringify(S),'Before starting over with a fresh setup');if(!b||!b.ok)return{ok:false,error:'Could not make a safety backup first, so nothing was changed.'}}
+  const keep=S.settings;S=Object.assign(fresh(),{updated:Date.now(),settings:keep});setupOpen=false;stuckId='';welcomeOpen=false;save();render();return{ok:true}}};
 /* Start only after every <script> at the bottom of the page (ui/*.js) has run. Starting earlier is a race: the setup screen would be asked for before it exists. */
 const start=async()=>{
  let db=null,id=null;

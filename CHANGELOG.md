@@ -36,6 +36,9 @@
 - The desktop widget can now be **moved** by dragging its header and **resized** by dragging its corner. Position and size are remembered; double-click the corner to go back to automatic sizing.
 - **Capitalisation:** headings, labels, buttons and names use Title Case with small words (of, the, and, to...) left lower case. Descriptions, messages, notes and quotes keep normal sentence case instead of capitalising every word.
 
+- Settings > About has **Start Over With A Fresh Setup**: it saves a restore point first, then opens the full first-time setup again (name, habits, tasks, tour). Appearance settings are kept.
+- The invisible corner of the desktop card no longer draws resize lines.
+
 ### Fixes
 - **Undo now takes back everything.** Undoing a task or habit also takes back any achievement it had earned (and its XP). Before, the achievement XP stayed, and repeated complete-and-undo could even earn "XP in one day" achievements. Redoing pays them again, once.
 - Switching the widget between Island and Desktop is now almost instant (about 50 ms instead of 300+ ms plus the page reloading) because it reuses the same window; quick repeated clicks can no longer leave the controls stuck.

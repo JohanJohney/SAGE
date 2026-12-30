@@ -132,6 +132,23 @@ const dayOff = n => { const d = new Date(); d.setDate(d.getDate() + n); return `
     await a3.ev('location.reload()'); await a3.wait(3200);
     t.check('"Not Now" closes it and it does not return', (await a3.ev("document.getElementById('sheet').hidden")) === true && (await a3.state()).welcomed === true);
     t.check('no page errors', a3.errors.length === 0, a3.errors.join(' | '));
+
+    /* Start Over (Settings > About): safety backup first, then the full first-time setup again; restore brings everything back */
+    await a3.ev("SageUI.mutate(s=>{s.name='Sam';s.xp=40;s.xpBase=40;s.habits=[{id:'k',name:'Keep Me',icon:'x',days:[]}];s.settings=Object.assign({},s.settings,{appearance:Object.assign({},(s.settings||{}).appearance,{glassOpacity:77})})})"); await a3.wait(600);
+    await a3.ev("SageUI.go('settings')"); await a3.wait(500);
+    await a3.ev("[...document.querySelectorAll('#v-settings .tabs button')].find(b=>/About/i.test(b.textContent)).click()"); await a3.wait(900);
+    await a3.ev("[...document.querySelectorAll('#v-settings button')].find(b=>/Start Over/i.test(b.textContent)).click()"); await a3.wait(500);
+    t.check('Start Over asks first, and says a restore point is saved', /restore point/i.test(await a3.ev("(document.querySelector('.modal')||{}).textContent||''")));
+    await a3.ev("[...document.querySelectorAll('.modal button')].find(b=>/^Start Over$/i.test(b.textContent.trim())).click()"); await a3.wait(1800);
+    t.check('the full first-time setup opens (name first)', (await a3.ev("document.getElementById('sheet').hidden")) === false && /Welcome To S\.A\.G\.E\./i.test(await txt3()) && /Setup takes about two minutes/i.test(await txt3()));
+    const reset = await a3.state();
+    t.check('the planner is blank again, but appearance settings are kept', reset.setup === false && reset.xp === 0 && reset.habits.length === 0 && reset.settings && reset.settings.appearance && reset.settings.appearance.glassOpacity === 77);
+    const bk = await a3.ev("sageHost.backups.list().then(b=>JSON.stringify(b.items.map(i=>[i.type,i.id])))");
+    t.check('a "before start over" restore point was saved', /pre-reset/.test(bk), bk);
+    const rid = JSON.parse(bk).find(x => x[0] === 'pre-reset')[1];
+    await a3.ev(`sageHost.backups.restore(${JSON.stringify(rid)})`); await a3.wait(3500);
+    const back = await a3.state();
+    t.check('restoring that point brings back the name, XP and habits', back.name === 'Sam' && back.xp === 40 && back.habits.some(h => h.name === 'Keep Me') && back.setup === true);
   } catch (e) { t.check('welcome flow ran', false, e.stack || e.message); } finally { await a3.close(); }
   process.exit(t.done() ? 1 : 0);
 })();
