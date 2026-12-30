@@ -1,0 +1,35 @@
+{
+  "name": "sage",
+  "productName": "S.A.G.E.",
+  "version": "1.0.0",
+  "description": "S.A.G.E. (Smart Assistant for Guidance & Efficiency): a gamified daily planner for Windows",
+  "license": "MIT",
+  "author": "Johan Johney",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win portable",
+    "test": "node --test tests/unit/ && node tests/e2e/baseline.js && node tests/e2e/data-safety.js && node tests/e2e/import-export.js && node tests/e2e/progression.js && node tests/e2e/focus.js && node tests/e2e/app-api.js && node tests/e2e/startup.js && node tests/e2e/ui.js && node tests/e2e/onboarding.js",
+    "test:unit": "node --test tests/unit/",
+    "icons": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/make-icons.ps1"
+  },
+  "build": {
+    "appId": "com.sage.planner",
+    "productName": "S.A.G.E.",
+    "copyright": "Copyright © 2026 Johan Johney",
+    "files": [
+      "src/**/*"
+    ],
+    "win": {
+      "target": "portable",
+      "icon": "src/icon.ico"
+    }
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.0.0"
+  },
+  "allowScripts": {
+    "electron@33.4.11": true
+  }
+}

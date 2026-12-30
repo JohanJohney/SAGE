@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src file:; font-src file:; style-src 'unsafe-inline' file:; script-src 'unsafe-inline' file:">
+<title>S.A.G.E. widget</title>
+<link rel="stylesheet" href="ui/theme.css">
+<script src="ui/appearance.js"></script>
+<style>
+  html,body{background:transparent!important;overflow:hidden;font:600 13px/1.35 var(--font);user-select:none;min-height:0}
+  #pond,.motes{display:none}
+  #pill{width:100%;min-height:48px;border-radius:24px;overflow:hidden;color:var(--h);
+    background:linear-gradient(155deg,rgba(var(--edge),.12),rgba(var(--edge),.03) 45%,rgba(var(--edge),.06)),rgba(var(--glass-rgb),var(--wo,.92));
+    border:1px solid rgba(var(--edge),.2);box-shadow:inset 0 1px 0 rgba(var(--edge),.22)}
+  #pill.open{border-radius:22px}
+  .head{height:46px;display:flex;align-items:center;gap:9px;padding:0 12px 0 8px}
+  #grip{width:30px;height:30px;flex:none;border-radius:10px;cursor:grab;overflow:hidden;border:1px solid rgba(var(--edge),.3);background:#000}
+  #grip:active{cursor:grabbing}#grip img{width:100%;height:100%;object-fit:cover;pointer-events:none;display:block}
+  .txt{flex:1;min-width:0;cursor:pointer}
+  .lab{font-size:11px;letter-spacing:.06em;color:var(--acc);font-weight:800}
+  .now{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700;font-size:13px;color:var(--h)}
+  .chip{flex:none;font-variant-numeric:tabular-nums;font-size:12px;font-weight:800;padding:3px 10px;border-radius:99px;background:var(--sel-a);border:1px solid rgba(var(--edge),.3);color:var(--h)}
+  .chip.live{background:linear-gradient(180deg,var(--btn1),var(--btn2));color:#fff}
+  #x{display:none;flex:none;width:26px;height:26px;min-height:0;padding:0;border-radius:50%;line-height:1;font-size:15px}
+  .desk #x{display:block}
+  #more{display:none;padding:0 12px 12px}#pill.open #more{display:block}
+  .sec{font-size:11px;letter-spacing:.06em;color:var(--sec);font-weight:800;margin:8px 6px 2px}
+  #list{border-top:1px solid var(--line);padding-top:6px}
+  .rows{display:flex;flex-direction:column;gap:2px}
+  .row{display:flex;align-items:center;gap:9px;padding:5px 6px;border-radius:10px}
+  .row.cur{background:var(--sel-a)}
+  .dot{width:18px;height:18px;min-height:0;flex:none;padding:0;border-radius:50%;border:2px solid var(--dis);background:none;display:grid;place-items:center}
+  .dot.ok{cursor:pointer;border-color:var(--sec)}.dot.ok:hover{background:rgba(70,209,184,.35)}
+  .row.cur .dot{border-color:var(--acc)}.row.locked .dot{opacity:.45;cursor:default}
+  .row.done .dot{background:linear-gradient(180deg,var(--btn1),var(--btn2));border-color:rgba(255,255,255,.5)}
+  .row.done .dot::after{content:"";width:5px;height:9px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px)}
+  .row.done .t{color:var(--dis);text-decoration:line-through}
+  .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sm{color:var(--sec);font-size:12px;padding:2px 6px}
+  button{font-size:12px}
+  .wbtn{border-radius:99px;padding:4px 11px;min-height:0;font-weight:700}
+  .wbtn.go{padding:3px 11px;font-weight:800}
+  .wide{width:100%;padding:7px;margin:6px 0 2px;border-radius:14px}
+  .coach{margin-top:8px;color:var(--sec);font-size:12px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .foot{display:flex;align-items:center;gap:6px;margin-top:10px;flex-wrap:wrap}
+  .foot .grow{flex:1;color:var(--sec);font-size:11.5px;min-width:70px}
+  .fpanel{margin:8px 0 2px;padding:10px;border-radius:16px;background:rgba(var(--edge),.06);border:1px solid var(--line);text-align:center}
+  .fpanel .tm{font:800 34px/1.1 var(--font);font-variant-numeric:tabular-nums;color:var(--h)}
+  .fpanel .tl{color:var(--sec);font-size:12px;margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .fpanel .bar{margin:6px 0 8px;height:5px}
+  .ctrls{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<div id="pill">
+  <div class="head">
+    <div id="grip" title="Drag to move"><img src="icon.png" alt=""></div>
+    <div class="txt" id="txt"><div class="lab" id="lab">S.A.G.E.</div><div class="now" id="now">Loading...</div></div>
+    <div class="chip" id="chip">-</div>
+    <button id="x" title="Close widget (Ctrl+Alt+W brings it back)">&times;</button>
+  </div>
+  <div id="more">
+    <div id="focus"></div>
+    <div id="list"></div>
+    <div class="coach" id="coach"></div>
+    <div class="foot"><span class="grow" id="lvl"></span><button class="wbtn" id="open">Open App</button><button class="wbtn" id="mode"></button><button class="wbtn" id="hide" title="Hide widget (Ctrl+Alt+W brings it back)">Hide</button></div>
+  </div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const api = window.sageWidget;
+const DESK = new URLSearchParams(location.search).get('mode') === 'desk';
+const COLLAPSED_W = 300, OPEN_W = DESK ? 340 : 360;
+let st = null, fs = null, expanded = DESK, dragging = false, leaveTimer;
+document.body.classList.toggle('desk', DESK);
+$('mode').textContent = DESK ? 'Island Mode' : 'Pin To Desktop';
+if (DESK) $('hide').style.display = 'none';
+const A = s => String(s).replace(/\band\b/gi, '&');
+const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = A(text); return e; };
+const fmt = ms => { ms = Math.max(0, Math.round(ms / 1000)); const hh = Math.floor(ms / 3600), mm = Math.floor(ms % 3600 / 60), ss = ms % 60, p = n => String(n).padStart(2, '0'); return hh ? `${hh}:${p(mm)}:${p(ss)}` : `${p(mm)}:${p(ss)}`; };
+const zoom = () => Number((window.SageAppearance && SageAppearance.current() && SageAppearance.current().textScale) || 1);
+function look() { const a = SageAppearance.current() || {}; document.documentElement.style.setProperty('--wo', ((a.widgetOpacity || 92) / 100).toFixed(2)); document.body.style.zoom = zoom(); }
+
+function circle(clickable, action, tip) { const b = mk('button', 'dot' + (clickable ? ' ok' : '')); b.title = tip || ''; if (clickable) b.onclick = () => api.action(action); return b; }
+const live = () => { const a = fs && fs.active; return a && (a.status === 'running' || a.status === 'paused') ? a : null; };
+
+function renderFocus() {
+  const box = $('focus'); box.replaceChildren(); const a = fs && fs.active;
+  if (fs && fs.recovery) { const p = mk('div', 'fpanel'); p.append(mk('div', 'tl', 'A session was interrupted. Open the app to decide what to do.')); box.append(p); return; }
+  if (a && a.kind === 'focus' && (a.status === 'running' || a.status === 'paused')) {
+    const p = mk('div', 'fpanel'); const stop = a.plannedMs == null;
+    p.append(mk('div', 'tl', (a.taskTitle || 'Free focus') + (a.status === 'paused' ? ' (paused)' : '')), mk('div', 'tm', fmt(stop ? a.elapsedMs : a.remainingMs)));
+    if (!stop) { const b = mk('div', 'bar'), i = mk('i'); i.style.width = Math.min(100, 100 * a.elapsedMs / a.plannedMs) + '%'; b.append(i); p.append(b); }
+    const c = mk('div', 'ctrls'); const pr = mk('button', 'wbtn go', a.status === 'paused' ? 'Resume' : 'Pause'); pr.onclick = () => api.focus(a.status === 'paused' ? 'resume' : 'pause');
+    const br = mk('button', 'wbtn', 'End'); br.onclick = () => api.focus('end', {}); c.append(pr, br); p.append(c); box.append(p);
+  } else if (a && a.kind === 'break') {
+    const over = a.overdueMs > 0; const p = mk('div', 'fpanel'); p.append(mk('div', 'tl', over ? 'Your break is over' : 'Break'), mk('div', 'tm', over ? '+' + fmt(a.overdueMs) : fmt(a.remainingMs)));
+    const c = mk('div', 'ctrls'); const r = mk('button', 'wbtn go', 'Return To Focus'); r.onclick = () => api.focus('returnToFocus', {}); const e = mk('button', 'wbtn', 'Extend 5'); e.onclick = () => api.focus('extendBreak', 5); const x = mk('button', 'wbtn', 'End'); x.onclick = () => api.focus('end', {}); c.append(r, e, x); p.append(c); box.append(p);
+  } else if (a && a.status === 'finished') {
+    const p = mk('div', 'fpanel'); p.append(mk('div', 'tl', a.flavor === 'justStart' ? "You've already started. Keep the momentum going?" : 'Session complete'));
+    const c = mk('div', 'ctrls'); if (a.flavor === 'justStart') { const k = mk('button', 'wbtn go', 'Continue 25 Min'); k.onclick = () => api.focus('continue', { minutes: 25 }); c.append(k); }
+    const b = mk('button', 'wbtn', a.suggestion ? `${a.suggestion.minutes}-Min Break` : 'Break'); b.onclick = () => api.focus('startBreak', a.suggestion ? { minutes: a.suggestion.minutes } : {}); const d = mk('button', 'wbtn', 'Done'); d.onclick = () => api.focus('dismiss'); c.append(b, d); p.append(c); box.append(p);
+  } else if (st && st.setup && st.cur) {
+    const c = mk('div', 'ctrls', ''); c.style.margin = '8px 0 2px';
+    const go = (opts) => api.startFocus(Object.assign({ taskId: st.cur.id, taskTitle: st.cur.title, courseId: st.cur.course || null, cat: st.cur.cat || null }, opts), !st.started);
+    const s = mk('button', 'wbtn go', `Start Focus (${st.focusMinutes || 25} Min)`); s.onclick = () => go({ minutes: st.focusMinutes || 25 });
+    const j = mk('button', 'wbtn', 'Just Start'); j.title = 'Only five minutes'; j.onclick = () => go({ justStart: true }); c.append(s, j); box.append(c);
+  }
+}
+function render() {
+  const s = st; $('pill').classList.toggle('open', expanded); const a = live(), fa = fs && fs.active;
+  if (!s) { $('lab').textContent = 'S.A.G.E.'; $('now').textContent = 'Starting...'; $('chip').textContent = '-'; return fit(); }
+  const left = s.tasks.filter(t => !t.done), done = s.tasks.length - left.length, cur = left[0];
+  const chip = $('chip'); chip.classList.remove('live');
+  if (a && a.kind === 'focus') { $('lab').textContent = a.status === 'paused' ? 'Focus Paused' : a.flavor === 'justStart' ? 'Just Start' : 'Focus'; $('now').textContent = A(a.taskTitle || 'Free focus'); chip.textContent = fmt(a.plannedMs == null ? a.elapsedMs : a.remainingMs); chip.classList.add('live'); }
+  else if (fa && fa.kind === 'break') { $('lab').textContent = fa.overdueMs > 0 ? 'Break Over' : 'Break'; $('now').textContent = fa.overdueMs > 0 ? 'Ready to get back to it?' : 'Rest a little'; chip.textContent = fa.overdueMs > 0 ? '+' + fmt(fa.overdueMs) : fmt(fa.remainingMs); chip.classList.add('live'); }
+  else {
+    chip.textContent = s.tasks.length ? done + '/' + s.tasks.length : '-';
+    if (!s.setup) { $('lab').textContent = 'S.A.G.E.'; $('now').textContent = 'Finish setup in the app'; }
+    else if (!s.tasks.length) { $('lab').textContent = 'Today'; $('now').textContent = 'No tasks yet'; }
+    else if (!cur) { $('lab').textContent = 'Cleared'; $('now').textContent = s.habitsLeft ? s.habitsLeft + ' habit' + (s.habitsLeft > 1 ? 's' : '') + ' left' : 'Day cleared. Go rest.'; }
+    else { $('lab').textContent = s.started ? 'Now' : 'Next'; $('now').textContent = A(cur.title); }
+  }
+  if (expanded) {
+    renderFocus();
+    const list = $('list'); list.replaceChildren(); const MAX = DESK ? 12 : 7;
+    if (s.tasks.length) {
+      list.append(mk('div', 'sec', 'Tasks')); const rows = mk('div', 'rows');
+      s.tasks.slice(0, MAX).forEach(t => {
+        const isCur = t === cur, canDo = isCur && s.started; const row = mk('div', 'row' + (t.done ? ' done' : '') + (isCur ? ' cur' : '') + (!t.done && !canDo ? ' locked' : ''));
+        row.append(t.done ? circle(true, 'undo:' + t.id, 'Undo (removes the XP)') : circle(canDo, 'done', canDo ? 'Mark done' : isCur ? 'Start your day first' : 'Finish the ones above first'), mk('div', 't', t.title));
+        if (canDo) { const b = mk('button', 'wbtn go', 'Done'); b.onclick = () => api.action('done'); row.append(b); }
+        if (t.done) { const u = mk('button', 'wbtn', 'Undo'); u.title = 'Uncheck and remove the XP'; u.onclick = () => api.action('undo:' + t.id); row.append(u); }
+        rows.append(row);
+        if (isCur && s.cur && s.cur.subs && s.cur.subs.length) for (const sb of s.cur.subs) { const r2 = mk('div', 'row' + (sb.done ? ' done' : '')); r2.style.paddingLeft = '26px'; r2.append(circle(true, `sub:${s.cur.id}:${sb.id}`, sb.done ? 'Uncheck step' : 'Check step'), mk('div', 't', sb.title)); rows.append(r2); }
+      });
+      list.append(rows);
+      if (s.tasks.length > MAX) list.append(mk('div', 'sm', '+' + (s.tasks.length - MAX) + ' more in the app'));
+      if (!s.started && left.length && s.setup) { const b = mk('button', 'wbtn go wide', 'Start My Day'); b.onclick = () => api.action('start'); list.append(b); }
+    } else if (s.setup) list.append(mk('div', 'sm', 'Nothing on the board.'));
+    if (s.habits && s.habits.length) { list.append(mk('div', 'sec', 'Habits')); const rows = mk('div', 'rows'); s.habits.slice(0, 8).forEach(x => { const row = mk('div', 'row' + (x.done ? ' done' : '')); row.append(circle(true, 'habit:' + x.id, x.done ? 'Undo' : 'Mark done'), mk('div', 't', x.name)); rows.append(row); }); list.append(rows); }
+    $('coach').textContent = A(s.coach || ''); $('lvl').textContent = s.setup ? 'Lv ' + s.level + ' - ' + s.xp + ' XP' : '';
+  }
+  fit();
+}
+function fit() { requestAnimationFrame(() => { const z = zoom(); api.resize((expanded ? OPEN_W : COLLAPSED_W) * z, Math.ceil($('pill').getBoundingClientRect().height)); }); }
+function setExpanded(v) { if (DESK || expanded === v) return; expanded = v; render(); }
+
+if (!DESK) {
+  $('pill').addEventListener('mouseenter', () => { clearTimeout(leaveTimer); setExpanded(true); });
+  document.documentElement.addEventListener('mouseleave', () => { clearTimeout(leaveTimer); leaveTimer = setTimeout(() => { if (!dragging) setExpanded(false); }, 400); });
+}
+$('open').onclick = () => api.action('open'); $('hide').onclick = () => api.action('hide'); $('x').onclick = () => api.action('hide'); $('txt').onclick = () => api.action('open');
+$('mode').onclick = () => api.action(DESK ? 'mode:island' : 'mode:desk');
+const grip = $('grip'); let sx = 0, sy = 0;
+grip.addEventListener('pointerdown', e => { dragging = true; sx = e.screenX; sy = e.screenY; grip.setPointerCapture(e.pointerId); api.dragStart(); });
+grip.addEventListener('pointermove', e => { if (dragging) api.dragMove(e.screenX - sx, e.screenY - sy); });
+const endDrag = () => { if (!dragging) return; dragging = false; api.dragEnd(); };
+grip.addEventListener('pointerup', endDrag); grip.addEventListener('pointercancel', endDrag);
+api.onState(s => { st = s; render(); });
+api.onFocus(f => { fs = f; render(); });
+window.addEventListener('storage', () => { look(); render(); });
+look(); render();
+</script>
+</body>
+</html>

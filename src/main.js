@@ -1,0 +1,261 @@
+const { app, BrowserWindow, Menu, Tray, shell, screen, ipcMain, nativeImage, globalShortcut } = require('electron');
+const path = require('path');
+const fs = require('fs');
+const { execFile } = require('child_process');
+const Startup = require('./core/startup.js');
+
+app.setAppUserModelId('com.sage.planner'); // needed for Windows notifications
+
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) app.quit();
+
+const ICON_ICO = path.join(__dirname, 'icon.ico');
+const ICON_PNG = path.join(__dirname, 'icon.png');
+
+let win = null, widget = null, tray = null, pollTimer = null, host = null, focusRt = null;
+let quitting = false;
+
+/* ---------- saved widget settings (position + on/off) ---------- */
+// the folder is called "S.A.G.E." and Windows drops the trailing dot, so strip it ourselves or reads/writes fail
+const cfgFile = () => path.join(app.getPath('userData').replace(/\.+$/, ''), 'widget.json');
+// mode: 'island' = floating pill on top of everything, 'desk' = card that stays on the desktop behind windows
+const cfg = { visible: true, mode: 'island', island: { cx: null, y: null }, desk: { x: null, y: null } };
+function loadCfg() {
+  try {
+    const s = JSON.parse(fs.readFileSync(cfgFile(), 'utf8'));
+    if (s.cx != null && !s.island) s.island = { cx: s.cx, y: s.y }; // older single-position file
+    delete s.cx; delete s.y;
+    Object.assign(cfg, s);
+  } catch (e) {}
+}
+function saveCfg() { try { fs.writeFileSync(cfgFile(), JSON.stringify(cfg)); } catch (e) {} }
+
+/* ---------- main window ---------- */
+function createWindow(showWindow = true) {
+  win = new BrowserWindow({
+    show: showWindow,
+    width: 1200,
+    height: 800,
+    minWidth: 360,
+    minHeight: 500,
+    backgroundColor: '#030303',
+    title: 'S.A.G.E.',
+    icon: ICON_ICO,
+    autoHideMenuBar: true,
+    frame: false, // no grey Windows title bar; a slim one slides in when the mouse nears the top (see app-preload.js)
+    webPreferences: { preload: path.join(__dirname, 'app-preload.js'), contextIsolation: true, sandbox: true, backgroundThrottling: false },
+  });
+  Menu.setApplicationMenu(null);
+  win.loadFile(path.join(__dirname, 'S.A.G.E.html'));
+  // open any external links in the default browser
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  win.webContents.on('will-navigate', (e, url) => {
+    if (!url.startsWith('file://')) { e.preventDefault(); shell.openExternal(url); }
+  });
+  // closing the window keeps the widget (and reminders) alive if the widget is showing
+  win.on('close', (e) => {
+    if (!quitting && widget && widget.isVisible()) { e.preventDefault(); win.hide(); }
+  });
+  win.on('closed', () => { win = null; if (!quitting) app.quit(); });
+}
+
+/* title bar: show it while the cursor is within 44px of the window's top edge */
+let barShown = false;
+function trackBar() {
+  if (!win || win.isDestroyed() || !win.isVisible() || win.isMinimized()) return;
+  const p = screen.getCursorScreenPoint(), b = win.getBounds();
+  const inside = p.x >= b.x && p.x < b.x + b.width && p.y >= b.y && p.y < b.y + 52;
+  if (inside !== barShown) { barShown = inside; win.webContents.send('win:bar', inside); }
+}
+ipcMain.handle('win:state', () => (win && !win.isDestroyed() ? { visible: win.isVisible(), minimized: win.isMinimized(), maximized: win.isMaximized() } : { visible: false, minimized: false, maximized: false }));
+ipcMain.handle('widget:get', () => ({ visible: !!(widget && widget.isVisible()), mode: cfg.mode }));
+ipcMain.handle('widget:setMode', (e, m) => { setMode(m === 'desk' ? 'desk' : 'island'); return true; });
+ipcMain.handle('widget:setVisible', (e, v) => { setWidgetVisible(!!v); return true; });
+ipcMain.on('win:zoom', (e, f) => { f = Number(f); if (win && !win.isDestroyed() && f >= 0.8 && f <= 1.6) win.webContents.setZoomFactor(f); });
+ipcMain.on('win:fullscreen', (e, on) => { if (win && !win.isDestroyed()) win.setFullScreen(!!on); });
+ipcMain.on('win:min', () => { if (win) win.minimize(); });
+ipcMain.on('win:max', () => { if (win) (win.isMaximized() ? win.unmaximize() : win.maximize()); });
+ipcMain.on('win:close', () => { if (win) win.close(); });
+
+function showMain() {
+  if (!win) createWindow();
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+
+/* ---------- floating widget (two modes) ---------- */
+const COLLAPSED = { w: 300, h: 48 };
+const DESK_SIZE = { w: 340, h: 300 };
+const isDesk = () => cfg.mode === 'desk';
+
+function onScreen(x, y) {
+  return screen.getAllDisplays().some(d => x >= d.bounds.x && x < d.bounds.x + d.bounds.width && y >= d.bounds.y && y < d.bounds.y + d.bounds.height);
+}
+
+/* push the desktop widget under every other window (it stays above the wallpaper) */
+function sendToBottom() {
+  if (process.platform !== 'win32' || !widget || widget.isDestroyed() || !isDesk()) return;
+  try {
+    const buf = widget.getNativeWindowHandle();
+    const hwnd = buf.length >= 8 ? buf.readBigUInt64LE(0).toString() : String(buf.readUInt32LE(0));
+    const ps = `Add-Type 'using System;using System.Runtime.InteropServices;public class Z{[DllImport("user32.dll")]public static extern bool SetWindowPos(IntPtr h,IntPtr a,int x,int y,int cx,int cy,uint f);}';` +
+      `[Z]::SetWindowPos([IntPtr]::new(${hwnd}),[IntPtr]1,0,0,0,0,0x13)|Out-Null`;
+    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', ps], { windowsHide: true }, () => {});
+  } catch (e) {}
+}
+
+function createWidget() {
+  const wa = screen.getPrimaryDisplay().workArea;
+  const desk = isDesk();
+  let x, y, w, h;
+  if (desk) {
+    w = DESK_SIZE.w; h = DESK_SIZE.h;
+    x = cfg.desk.x; y = cfg.desk.y;
+    if (x == null || y == null || !onScreen(x, y)) { x = wa.x + wa.width - w - 24; y = wa.y + 60; }
+  } else {
+    w = COLLAPSED.w; h = COLLAPSED.h;
+    let cx = cfg.island.cx; y = cfg.island.y;
+    if (cx == null || y == null || !onScreen(cx, y)) { cx = wa.x + wa.width / 2; y = wa.y + 10; }
+    x = cx - w / 2;
+  }
+  lastState = '';
+  widget = new BrowserWindow({
+    x: Math.round(x), y: Math.round(y), width: w, height: h,
+    frame: false, transparent: true, hasShadow: false,
+    resizable: false, maximizable: false, minimizable: false, fullscreenable: false,
+    skipTaskbar: true, alwaysOnTop: !desk,
+    focusable: false, // clicking it never steals focus from the program you are using
+    show: false,
+    icon: ICON_ICO,
+    title: 'S.A.G.E. widget',
+    webPreferences: { preload: path.join(__dirname, 'widget-preload.js'), contextIsolation: true, sandbox: true, backgroundThrottling: false },
+  });
+  if (!desk) widget.setAlwaysOnTop(true, 'screen-saver');
+  widget.loadFile(path.join(__dirname, 'widget.html'), { query: { mode: desk ? 'desk' : 'island' } });
+  const me = widget;
+  widget.once('ready-to-show', () => { me.showInactive(); sendToBottom(); pollState(); });
+  widget.on('closed', () => { if (widget === me) widget = null; });
+}
+
+function setWidgetVisible(v) {
+  cfg.visible = v; saveCfg();
+  if (v) {
+    if (!widget) createWidget(); else { widget.showInactive(); sendToBottom(); pollState(); }
+  } else if (widget) {
+    widget.hide();
+    if (!win || !win.isVisible()) showMain(); // never leave the app running with nothing visible
+  }
+  buildTray();
+}
+
+function setMode(m) {
+  cfg.mode = m; cfg.visible = true; saveCfg();
+  if (widget) { const old = widget; widget = null; old.destroy(); }
+  createWidget();
+  buildTray();
+}
+
+/* live state from the real app, so the widget always agrees with it */
+const STATE_JS = `(() => { try { const s = window.__sageBridge && window.__sageBridge.state(); return s ? JSON.stringify(s) : null; } catch (e) { return null; } })()`;
+
+let lastState = '';
+async function pollState() {
+  if (!widget || widget.isDestroyed() || !win || win.isDestroyed()) return;
+  try {
+    const s = await win.webContents.executeJavaScript(STATE_JS);
+    if (s && s !== lastState && widget && !widget.isDestroyed()) {
+      lastState = s;
+      widget.webContents.send('state', JSON.parse(s));
+    }
+  } catch (e) {}
+}
+
+let dragStart = null;
+ipcMain.on('widget:resize', (e, w, h) => {
+  if (!widget) return;
+  w = Math.max(200, Math.min(600, Math.round(w)));
+  h = Math.max(40, Math.min(760, Math.round(h)));
+  const b = widget.getBounds();
+  if (b.width === w && b.height === h) return;
+  const wa = screen.getDisplayMatching(b).workArea;
+  // island grows from its centre; the desktop card grows down and to the right from its corner
+  let x = isDesk() ? b.x : Math.round(b.x + (b.width - w) / 2);
+  x = Math.min(Math.max(x, wa.x), wa.x + wa.width - w);
+  const y = Math.min(b.y, wa.y + wa.height - h);
+  widget.setBounds({ x, y, width: w, height: h });
+});
+ipcMain.on('widget:drag-start', () => { if (widget) dragStart = widget.getBounds(); });
+ipcMain.on('widget:drag-move', (e, dx, dy) => {
+  if (!widget || !dragStart) return;
+  widget.setBounds({ x: Math.round(dragStart.x + dx), y: Math.round(dragStart.y + dy), width: dragStart.width, height: dragStart.height });
+});
+ipcMain.on('widget:drag-end', () => {
+  if (!widget) return;
+  const b = widget.getBounds();
+  if (isDesk()) cfg.desk = { x: b.x, y: b.y }; else cfg.island = { cx: b.x + b.width / 2, y: b.y };
+  saveCfg();
+  dragStart = null;
+  sendToBottom();
+});
+ipcMain.on('widget:action', async (e, action) => {
+  if (typeof action !== 'string') return;
+  if (action === 'open') showMain();
+  else if (action === 'hide') setWidgetVisible(false);
+  else if (action === 'mode:desk') setMode('desk');
+  else if (action === 'mode:island') setMode('island');
+  else if ((action === 'done' || action === 'start' || /^(habit|undo):[\w-]+$/.test(action) || /^sub:[\w-]+:[\w-]+$/.test(action)) && win) {
+    try {
+      await win.webContents.executeJavaScript(`(() => { try { window.__sageBridge.act(${JSON.stringify(action)}); } catch (e) {} })()`);
+    } catch (err) {}
+    pollState();
+    setTimeout(pollState, 400); // pick up the post-celebration state too
+  }
+});
+
+/* ---------- tray ---------- */
+function buildTray() {
+  if (!tray) {
+    tray = new Tray(nativeImage.createFromPath(ICON_PNG).resize({ width: 16, height: 16 }));
+    tray.setToolTip('S.A.G.E.');
+    tray.on('click', showMain);
+  }
+  const shown = !!(widget && widget.isVisible());
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: 'Open S.A.G.E.', click: showMain },
+    { type: 'separator' },
+    { label: 'Show widget  (Ctrl+Alt+W)', type: 'checkbox', checked: shown, click: (m) => setWidgetVisible(m.checked) },
+    { label: 'Dynamic island (on top of windows)', type: 'radio', checked: !isDesk(), click: () => setMode('island') },
+    { label: 'Desktop widget (stays behind windows)', type: 'radio', checked: isDesk(), click: () => setMode('desk') },
+    { type: 'separator' },
+    { label: 'Quit', click: () => { quitting = true; app.quit(); } },
+  ]));
+}
+
+/* ---------- lifecycle ---------- */
+app.on('second-instance', (e, argv) => { if (app.isReady() && !Startup.isStartupLaunch(argv)) showMain(); });
+app.on('before-quit', () => { quitting = true; });
+app.on('will-quit', () => globalShortcut.unregisterAll());
+app.on('window-all-closed', () => app.quit());
+
+if (gotLock) {
+  app.whenReady().then(() => {
+    loadCfg();
+    host = require('./main/host.js').init({ app, ipcMain, getWin: () => win });
+    const startupLaunch = Startup.isStartupLaunch(process.argv);
+    const plan = Startup.plan(host.conf.startup, { startupLaunch, saved: cfg });
+    if (startupLaunch) { cfg.visible = plan.widgetVisible; cfg.mode = plan.widgetMode; }   // for this launch only: not written back to your saved widget settings
+    createWindow(plan.showWindow);
+    host.startScheduler();
+    focusRt = require('./main/focus-runtime.js').init({ app, ipcMain, getWin: () => win, getWindows: () => [win, widget] });
+    win.webContents.on('did-finish-load', () => { setTimeout(() => focusRt.flush(), 1500); });
+    if (cfg.visible) createWidget();
+    buildTray();
+    globalShortcut.register('Control+Alt+W', () => setWidgetVisible(!(widget && widget.isVisible())));
+    pollTimer = setInterval(pollState, 1000);
+    setInterval(trackBar, 100);
+  });
+}
