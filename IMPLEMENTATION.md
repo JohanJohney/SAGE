@@ -47,6 +47,7 @@ S.A.G.E. started as a single-page Electron planner whose data had no version fie
 ## Focus
 - [x] Engine and runtime (timestamp based, pause/resume, stopwatch, Just Start, sleep-safe, crash recovery)
 - [x] Focus screen: duration picker, ring timer, Pause/Resume, End, Minimal and Fullscreen, break picker (5/10/15/20/30/custom) with Extend / Return / End, recovery prompt
+- [x] Sidebar switch to turn the widget Off, or on as the Island or the Desktop card; widget state resent on load and periodically; desktop-mode hover lift over the desktop layer (9 checks in `tests/e2e/widget.js`; the hover lift is tested with a simulated probe, not with a real desktop covering the widget)
 - [x] Widget: collapsed countdown chip, expanded focus panel with Pause/Resume/End (tested against the same timer the app uses), Start Focus, Just Start
 - [x] Finishing a timer never completes a task or awards task XP
 - [~] Notifications use the system sound; no custom sound file. Windows notification action buttons are NOT built (Electron does not support them reliably); the same actions are on the Focus screen and the widget

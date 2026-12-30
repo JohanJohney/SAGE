@@ -112,16 +112,54 @@ function onScreen(x, y) {
   return screen.getAllDisplays().some(d => x >= d.bounds.x && x < d.bounds.x + d.bounds.width && y >= d.bounds.y && y < d.bounds.y + d.bounds.height);
 }
 
+/* Windows helper (one long-running PowerShell) used to place the desktop widget in the z-order and to ask what is under the mouse */
+const WinHelper = require('./main/winhelper.js');
+const winHelper = WinHelper.create();
+const widgetHwnd = () => { const b = widget.getNativeWindowHandle(); return b.length >= 8 ? b.readBigUInt64LE(0).toString() : String(b.readUInt32LE(0)); };
+let deskRaised = false;
+
 /* push the desktop widget under every other window (it stays above the wallpaper) */
 function sendToBottom() {
   if (process.platform !== 'win32' || !widget || widget.isDestroyed() || !isDesk()) return;
+  deskRaised = false;
   try {
-    const buf = widget.getNativeWindowHandle();
-    const hwnd = buf.length >= 8 ? buf.readBigUInt64LE(0).toString() : String(buf.readUInt32LE(0));
-    const ps = `Add-Type 'using System;using System.Runtime.InteropServices;public class Z{[DllImport("user32.dll")]public static extern bool SetWindowPos(IntPtr h,IntPtr a,int x,int y,int cx,int cy,uint f);}';` +
-      `[Z]::SetWindowPos([IntPtr]::new(${hwnd}),[IntPtr]1,0,0,0,0,0x13)|Out-Null`;
-    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', ps], { windowsHide: true }, () => {});
+    const hwnd = widgetHwnd();
+    winHelper.bottom(hwnd).then(r => {
+      if (r !== null) return;            // helper did it
+      const ps = `Add-Type 'using System;using System.Runtime.InteropServices;public class Z{[DllImport("user32.dll")]public static extern bool SetWindowPos(IntPtr h,IntPtr a,int x,int y,int cx,int cy,uint f);}';` +
+        `[Z]::SetWindowPos([IntPtr]::new(${hwnd}),[IntPtr]1,0,0,0,0,0x13)|Out-Null`;
+      execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', ps], { windowsHide: true }, () => {});
+    });
   } catch (e) {}
+}
+
+/* Desktop mode keeps the widget below your windows. When the mouse is over it and the thing under the mouse is the desktop itself
+   (wallpaper or icons, which would swallow the click), lift the widget so it can be used; put it back a moment after the mouse leaves.
+   Over an app window nothing happens, so the widget never pops over your work. */
+let deskHoverSince = 0, deskLeaveAt = 0, deskBusy = false;
+async function trackDesk() {
+  if (deskBusy || process.platform !== 'win32' || !widget || widget.isDestroyed() || !isDesk() || !widget.isVisible()) return;
+  const test = global.__sageTest || {};
+  const p = test.cursor || screen.getCursorScreenPoint(), b = widget.getBounds(), now = Date.now();
+  const inside = p.x >= b.x && p.x < b.x + b.width && p.y >= b.y && p.y < b.y + b.height;
+  if (!inside) {
+    deskHoverSince = 0;
+    if (deskRaised) { if (!deskLeaveAt) deskLeaveAt = now; else if (now - deskLeaveAt >= 1200) { deskLeaveAt = 0; sendToBottom(); } }
+    return;
+  }
+  deskLeaveAt = 0;
+  if (deskRaised) return;
+  if (!deskHoverSince) { deskHoverSince = now; return; }
+  if (now - deskHoverSince < 250) return;
+  deskBusy = true;
+  try {
+    const hwnd = widgetHwnd();
+    const under = test.probe ? { hwnd: '0', cls: test.probe } : await winHelper.at(p.x, p.y);
+    if (under && under.hwnd !== hwnd && WinHelper.DESKTOP_CLASSES.has(under.cls)) {
+      await winHelper.topmost(hwnd); deskRaised = true;
+      if (test.log) test.log.push('raised over ' + under.cls);
+    }
+  } finally { deskBusy = false; }
 }
 
 function createWidget() {
@@ -154,6 +192,7 @@ function createWidget() {
   if (!desk) widget.setAlwaysOnTop(true, 'screen-saver');
   widget.loadFile(path.join(__dirname, 'widget.html'), { query: { mode: desk ? 'desk' : 'island' } });
   const me = widget;
+  widget.webContents.on('did-finish-load', () => { if (widget === me) { lastState = ''; pollState(); } });
   widget.once('ready-to-show', () => { me.showInactive(); sendToBottom(); pollState(); });
   widget.on('closed', () => { if (widget === me) widget = null; });
 }
@@ -179,13 +218,13 @@ function setMode(m) {
 /* live state from the real app, so the widget always agrees with it */
 const STATE_JS = `(() => { try { const s = window.__sageBridge && window.__sageBridge.state(); return s ? JSON.stringify(s) : null; } catch (e) { return null; } })()`;
 
-let lastState = '';
+let lastState = '', lastSent = 0;
 async function pollState() {
   if (!widget || widget.isDestroyed() || !win || win.isDestroyed()) return;
   try {
     const s = await win.webContents.executeJavaScript(STATE_JS);
-    if (s && s !== lastState && widget && !widget.isDestroyed()) {
-      lastState = s;
+    if (s && (s !== lastState || Date.now() - lastSent > 4000) && widget && !widget.isDestroyed()) {
+      lastState = s; lastSent = Date.now();
       widget.webContents.send('state', JSON.parse(s));
     }
   } catch (e) {}
@@ -260,7 +299,7 @@ function buildTray() {
 /* ---------- lifecycle ---------- */
 app.on('second-instance', (e, argv) => { if (app.isReady() && !Startup.isStartupLaunch(argv)) showMain(); });
 app.on('before-quit', () => { quitting = true; });
-app.on('will-quit', () => globalShortcut.unregisterAll());
+app.on('will-quit', () => { globalShortcut.unregisterAll(); try { winHelper.stop(); } catch (e) {} });
 app.on('window-all-closed', () => app.quit());
 
 if (gotLock) {
@@ -280,5 +319,7 @@ if (gotLock) {
     globalShortcut.register('Control+Alt+W', () => setWidgetVisible(!(widget && widget.isVisible())));
     pollTimer = setInterval(pollState, 1000);
     setInterval(trackBar, 100);
+    setInterval(trackDesk, 150);
+    if (process.env.SAGE_TEST === '1') global.__sageTest = { log: [], getWidget: () => widget };
   });
 }

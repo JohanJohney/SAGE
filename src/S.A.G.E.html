@@ -335,13 +335,14 @@ const navBtn=v=>h('button',{type:'button',onclick:()=>go(v.id),'data-v':v.id},ic
 const live=new Set();
 function registerView(v){const i=VIEWS.findIndex(x=>x.id===v.id);if(i>=0)Object.assign(VIEWS[i],v);else VIEWS.push(Object.assign({order:50,group:'Daily',icon:'dot'},v));
  if(!$('v-'+v.id))$('main').append(h('section',{id:'v-'+v.id,class:'stack',hidden:true}));buildNav()}
-/* sidebar button: turns the floating widget (island or desktop card) on or off; the label always shows the real state, even if it was changed from the widget, the tray or Ctrl+Alt+W */
+/* sidebar control for the floating widget: Off, Island (floats on top of your windows) or Desktop (sits behind them). It always shows the real state, even if it was changed from the widget, the tray or Ctrl+Alt+W */
 function widgetButton(){const wd=window.sageHost&&window.sageHost.widget;if(!wd)return null;
- const state=h('span',{class:'wstate'},'Off'),b=h('button',{type:'button',id:'widgetbtn',class:'wbtn-nav','aria-pressed':'false',title:'Show or hide the floating widget (Ctrl+Alt+W)'},ico('layers'),h('span',null,'Widget'),state);
- const paint=on=>{b.setAttribute('aria-pressed',String(on));state.textContent=A(on?'on':'off')};
- const sync=async()=>{try{paint((await wd.get()).visible)}catch(e){}};
- b.onclick=async()=>{try{const w=await wd.get();await wd.setVisible(!w.visible)}catch(e){}sync()};
- b._sync=sync;sync();return b}
+ const box=h('div',{id:'widgetbtn',class:'wseg',role:'group','aria-label':'Floating widget'});
+ const items=[['off','Off','Hide the widget (Ctrl+Alt+W brings it back)'],['island','Island','Floating pill on top of your windows'],['desk','Desktop','Card that stays behind your windows']];
+ const btns=items.map(([k,l,tip])=>{const x=h('button',{type:'button','data-w':k,'aria-pressed':'false',title:tip},l);
+  x.onclick=async()=>{try{const w=await wd.get();if(k==='off'){if(w.visible)await wd.setVisible(false)}else if(!w.visible&&w.mode===k)await wd.setVisible(true);else if(!(w.visible&&w.mode===k))await wd.setMode(k)}catch(e){}sync()};return x});
+ const sync=async()=>{try{const w=await wd.get();const on=w.visible?w.mode:'off';for(const x of btns)x.setAttribute('aria-pressed',String(x.dataset.w===on))}catch(e){}};
+ box.append(h('div',{class:'wlabel'},ico('layers'),h('span',null,'Widget')),h('div',{class:'wopts'},btns));box._sync=sync;sync();return box}
 setInterval(()=>{const b=document.getElementById('widgetbtn');if(b&&b._sync&&!document.hidden)b._sync()},2000);
 function buildNav(){const nav=$('nav');nav.replaceChildren();
  const b=h('div',{class:'brand logo'});b.append(h('img',{class:'smark',alt:'',src:SMARK}),h('span',null,'S.A.G.E.'));nav.append(b);

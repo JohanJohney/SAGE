@@ -25,7 +25,9 @@
 - Completing a task with open subtasks asks for confirmation. Exam-prep tasks are filed under Academics and can link to a Course.
 
 ### Widget, installer and icons
-- New **Widget** button in the sidebar turns the floating widget on or off and always shows its real state.
+- New **Widget** switch in the sidebar (Off / Island / Desktop) turns the floating widget on, picks its mode, and always shows the real state.
+- The widget no longer gets stuck on "Starting..." (its first update could be lost). Its state is now sent again when the page loads and every few seconds.
+- Desktop mode: when the mouse is over the widget and the desktop itself is under it, the widget lifts so it can be clicked, then drops back. It never pops over an app window.
 - New Windows **installer** (`S.A.G.E-Setup`) alongside the portable exe. Per-user, no administrator prompt, shortcuts, clean uninstall that keeps your data.
 - Fixed the plain Electron logo on the taskbar button.
 - The tray icon now explains once where Windows hides it.
