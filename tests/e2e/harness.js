@@ -6,7 +6,7 @@ const os = require('os');
 const fs = require('fs');
 
 const ROOT = path.resolve(__dirname, '..', '..');
-const ELECTRON = path.join(ROOT, 'node_modules', 'electron', 'dist', 'electron.exe');
+const ELECTRON = require('electron');   // resolves (and, on first use, downloads) the Electron binary for this install
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 async function launch({ port = 9400 + Math.floor(Math.random() * 400), profile, args = [] } = {}) {
@@ -26,12 +26,12 @@ async function launch({ port = 9400 + Math.floor(Math.random() * 400), profile, 
   let n = 0; const cb = {}; const errors = [];
   ws.onmessage = e => {
     const m = JSON.parse(e.data);
-    if (cb[m.id]) cb[m.id](m.result);
+    if (cb[m.id]) cb[m.id](m.result || { error: m.error });
     else if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text);
   };
   const send = (method, params = {}) => new Promise(r => { const id = ++n; cb[id] = r; ws.send(JSON.stringify({ id, method, params })); });
   await send('Runtime.enable');
-  const ev = async expr => { const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true }); return r.result.value; };
+  const ev = async expr => { const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true }); return r && r.result ? r.result.value : undefined; };   // undefined when the page context vanished mid-call (e.g. location.reload())
   const app = {
     ev, send, errors, profile: dir, port,
     state: async () => JSON.parse(await ev("localStorage.getItem('quest-planner')")),

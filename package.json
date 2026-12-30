@@ -6,10 +6,13 @@
   "license": "MIT",
   "author": "Johan Johney",
   "main": "src/main.js",
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win portable",
-    "test": "node --test tests/unit/ && node tests/e2e/baseline.js && node tests/e2e/data-safety.js && node tests/e2e/import-export.js && node tests/e2e/progression.js && node tests/e2e/focus.js && node tests/e2e/app-api.js && node tests/e2e/startup.js && node tests/e2e/ui.js && node tests/e2e/onboarding.js",
+    "dist": "electron-builder --win portable --x64",
+    "test": "node --test tests/unit/ && node tests/e2e/baseline.js && node tests/e2e/data-safety.js && node tests/e2e/import-export.js && node tests/e2e/progression.js && node tests/e2e/focus.js && node tests/e2e/app-api.js && node tests/e2e/startup.js && node tests/e2e/ui.js && node tests/e2e/onboarding.js && node tests/e2e/security.js",
     "test:unit": "node --test tests/unit/",
     "icons": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/make-icons.ps1"
   },
@@ -26,10 +29,7 @@
     }
   },
   "devDependencies": {
-    "electron": "^33.0.0",
-    "electron-builder": "^25.0.0"
-  },
-  "allowScripts": {
-    "electron@33.4.11": true
+    "electron": "^45.8.3",
+    "electron-builder": "^26.18.1"
   }
 }
