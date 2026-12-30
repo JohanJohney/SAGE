@@ -240,6 +240,17 @@ const dayOff = n => { const d = new Date(); d.setDate(d.getDate() + n); return d
     await go('settings'); await clickText('#v-settings .tabs button', /About/); await app.wait(900);
     t.check('About shows the version, data format and local diagnostics', /Version/.test(await txt('#v-settings')) && /Schema 2/.test(await txt('#v-settings')) && /xp reconciles/i.test(await txt('#v-settings')));
 
+    /* ---------- sidebar widget button ---------- */
+    await app.send('Emulation.setDeviceMetricsOverride', { width: 1400, height: 900, deviceScaleFactor: 1, mobile: false }); await app.wait(300); await go('today');
+    t.check('the sidebar has a Widget button that shows the current state', (await q('#widgetbtn')) && /^On$/i.test(await txt('#widgetbtn .wstate')) && (await app.ev("document.getElementById('widgetbtn').getAttribute('aria-pressed')")) === 'true');
+    await app.click('#widgetbtn'); await app.wait(900);
+    t.check('pressing it hides the widget and the button says Off', (await app.ev("sageHost.widget.get().then(w=>w.visible)")) === false && /^Off$/i.test(await txt('#widgetbtn .wstate')));
+    await app.click('#widgetbtn'); await app.wait(1200);
+    t.check('pressing it again brings the widget back and the button says On', (await app.ev("sageHost.widget.get().then(w=>w.visible)")) === true && /^On$/i.test(await txt('#widgetbtn .wstate')));
+    await app.ev("sageHost.widget.setVisible(false)"); await app.wait(2600);
+    t.check('if the widget is hidden some other way (tray, Ctrl+Alt+W) the button catches up by itself', /^Off$/i.test(await txt('#widgetbtn .wstate')));
+    await app.ev("sageHost.widget.setVisible(true)"); await app.wait(1200);
+
     /* ---------- widget ---------- */
     await app.ev("sageHost.focus.start({minutes:25,taskTitle:'Widget check'})"); await app.wait(1500);
     const targets = await (await fetch(`http://127.0.0.1:${app.port}/json`)).json(); const wt = targets.find(x => /widget\.html/.test(x.url));

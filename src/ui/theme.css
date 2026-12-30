@@ -388,3 +388,22 @@ footer.legal{display:none}
 
 .ob-task{display:grid;grid-template-columns:1fr 130px 190px;gap:8px}
 @media(max-width:620px){.ob-task{grid-template-columns:1fr 1fr}.ob-task input{grid-column:1/-1}}
+
+/* sidebar widget switch */
+.wbtn-nav .wstate{margin-left:auto;font-size:12px;font-weight:800;padding:3px 10px;border-radius:999px;background:rgba(var(--edge),.14);border:1px solid rgba(var(--edge),.25);color:var(--sec)}
+.wbtn-nav[aria-pressed=true] .wstate{background:rgba(70,209,184,.22);border-color:rgba(70,209,184,.55);color:var(--h)}
+@media(max-width:899px){#widgetbtn{display:none}}
+/* shorter laptop screens: tighten the sidebar so the Widget button and the footer fit without scrolling */
+@media (min-width:900px) and (max-height:960px){
+ nav{padding:16px 14px 12px;gap:1px}
+ nav button{min-height:38px;font-size:16px}
+ nav button .ico{width:21px;height:21px}
+ .navgroup{padding:7px 18px 2px}
+ .brand{padding:0 8px 6px}
+ .navfoot{padding-top:8px;gap:2px}
+ .saved{padding:3px 16px}
+}@media (min-width:900px) and (max-height:780px){
+ nav button{min-height:34px;font-size:15px}
+ .navgroup{padding:4px 18px 0}
+ .saved{display:none}
+}

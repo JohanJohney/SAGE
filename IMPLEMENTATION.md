@@ -74,7 +74,7 @@ S.A.G.E. started as a single-page Electron planner whose data had no version fie
 - [x] Quote card (another, favourite, switch off), Light/Dark/System, glass, text size, accessibility (all tested)
 - [~] Windows startup: options and saving are tested, but the real login-item registration is SIMULATED in tests so it has not been verified on this machine. A portable build has no uninstaller; turning the option off removes the entry
 - [x] Settings: 10 sections (General, Appearance, Focus, Notifications, Gamification, Academics, Tasks, Widget, Data & Backups, About)
-- [ ] Installer: the build target is still the portable `.exe`
+- [x] Installer (NSIS, per-user, shortcuts, uninstaller that keeps your data) alongside the portable `.exe`. Verified by a silent install into a temp folder, launching the installed app, and a silent uninstall that removed the files, shortcuts and registry entry. The installer's on-screen wizard pages were not clicked through. Neither file is code-signed
 
 ## Conflicts / decisions
 1. Old XP has no per-transaction history. The existing balance became `xpBase`; only new transactions enter the ledger.

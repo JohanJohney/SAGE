@@ -3,7 +3,8 @@
 The first public release of **S.A.G.E. (Smart Assistant for Guidance & Efficiency)**, a free, offline daily planner for Windows that turns your day into progress.
 
 ## Download
-- **`S.A.G.E 1.0.0.exe`** (portable, about 107 MB). No installer: save it anywhere and double-click.
+- **`S.A.G.E-Setup-1.0.0.exe`** (installer, about 117 MB, recommended): installs for your user only, no administrator rights, Start Menu and Desktop shortcuts, normal uninstall. Uninstalling keeps your planner data.
+- **`S.A.G.E-Portable-1.0.0.exe`** (about 107 MB): no installation, keep it anywhere. Same data folder as the installed version.
 - Windows 10 or 11, 64-bit.
 - The app is not code-signed, so Windows SmartScreen may show "Windows protected your PC". Choose **More info**, then **Run anyway**.
 - SHA-256 checksum: see the release page (generated when the file is uploaded).
@@ -21,7 +22,7 @@ The first public release of **S.A.G.E. (Smart Assistant for Guidance & Efficienc
 - **Safe data**: automatic daily backups, restore, JSON and CSV export, import with preview. Everything stays on your computer.
 
 ## Known limitations
-- Windows only; portable build only (no installer); not code-signed.
+- Windows only (64-bit); not code-signed.
 - No Windows notification buttons (use the Focus screen or the widget).
 - "Start with Windows" has been tested with a simulated registration only.
 

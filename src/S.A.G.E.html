@@ -335,10 +335,18 @@ const navBtn=v=>h('button',{type:'button',onclick:()=>go(v.id),'data-v':v.id},ic
 const live=new Set();
 function registerView(v){const i=VIEWS.findIndex(x=>x.id===v.id);if(i>=0)Object.assign(VIEWS[i],v);else VIEWS.push(Object.assign({order:50,group:'Daily',icon:'dot'},v));
  if(!$('v-'+v.id))$('main').append(h('section',{id:'v-'+v.id,class:'stack',hidden:true}));buildNav()}
+/* sidebar button: turns the floating widget (island or desktop card) on or off; the label always shows the real state, even if it was changed from the widget, the tray or Ctrl+Alt+W */
+function widgetButton(){const wd=window.sageHost&&window.sageHost.widget;if(!wd)return null;
+ const state=h('span',{class:'wstate'},'Off'),b=h('button',{type:'button',id:'widgetbtn',class:'wbtn-nav','aria-pressed':'false',title:'Show or hide the floating widget (Ctrl+Alt+W)'},ico('layers'),h('span',null,'Widget'),state);
+ const paint=on=>{b.setAttribute('aria-pressed',String(on));state.textContent=A(on?'on':'off')};
+ const sync=async()=>{try{paint((await wd.get()).visible)}catch(e){}};
+ b.onclick=async()=>{try{const w=await wd.get();await wd.setVisible(!w.visible)}catch(e){}sync()};
+ b._sync=sync;sync();return b}
+setInterval(()=>{const b=document.getElementById('widgetbtn');if(b&&b._sync&&!document.hidden)b._sync()},2000);
 function buildNav(){const nav=$('nav');nav.replaceChildren();
  const b=h('div',{class:'brand logo'});b.append(h('img',{class:'smark',alt:'',src:SMARK}),h('span',null,'S.A.G.E.'));nav.append(b);
  for(const g of GROUPS){const items=VIEWS.filter(v=>v.group===g).sort((a,b)=>a.order-b.order);if(!items.length)continue;nav.append(h('div',{class:'navgroup'},g));for(const v of items)nav.append(navBtn(v))}
- nav.append(h('div',{class:'navfoot'},h('div',{class:'saved'},ico('laptop'),h('span',null,'Saved on this device'))));
+ nav.append(h('div',{class:'navfoot'},widgetButton(),h('div',{class:'saved'},ico('laptop'),h('span',null,'Saved on this device'))));
  renderAlerts();for(const x of nav.querySelectorAll('button'))x.setAttribute('aria-current',String(x.dataset.v===view));for(const k of live)setLive(k,true)}
 function setLive(id,on){on?live.add(id):live.delete(id);const b=document.querySelector('#nav [data-v="'+id+'"]');if(b)b.classList.toggle('live',on)}
 function go(v){if(!VIEWS.some(x=>x.id===v))return;view=v;for(const x of VIEWS){const s=$('v-'+x.id);if(s)s.hidden=x.id!==v}

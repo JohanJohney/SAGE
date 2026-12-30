@@ -24,6 +24,12 @@
 - Project layout: app code in `src/` (`core/`, `main/`, `ui/`).
 - Completing a task with open subtasks asks for confirmation. Exam-prep tasks are filed under Academics and can link to a Course.
 
+### Widget, installer and icons
+- New **Widget** button in the sidebar turns the floating widget on or off and always shows its real state.
+- New Windows **installer** (`S.A.G.E-Setup`) alongside the portable exe. Per-user, no administrator prompt, shortcuts, clean uninstall that keeps your data.
+- Fixed the plain Electron logo on the taskbar button.
+- The tray icon now explains once where Windows hides it.
+
 ### Security and platform
 - Runs on Electron 45 (was 33, which no longer receives security fixes) and builds with electron-builder 26.
 - Links open in the browser only if they are http, https or mailto; every other link type and every navigation away from the app is refused.
