@@ -16,11 +16,18 @@ Windows 10 or 11, 64-bit.
 ### SHA-256 checksums
 
 ```
-537BD25606345960004671E2D410CB766010270AE4DD1F3B062F030AE53E897B  S.A.G.E-Setup-1.0.0.exe
-2C5367D910B9E0FE3591BC420D949927FF239A164CBE2A427722CEF2FDD5E3FC  S.A.G.E-Portable-1.0.0.exe
+0F1F70FCF8BE0C945334AF0C6E8C77ECBDB391FB94B201FE40179F6961C14D68  S.A.G.E-Setup-1.0.0.exe
+579DB7EF33EC27795C40B02FDA2318C972941384358C197753A38649BBC96E26  S.A.G.E-Portable-1.0.0.exe
 ```
 
 To check a download, run `Get-FileHash .\S.A.G.E-Setup-1.0.0.exe` in PowerShell and compare the result.
+
+## Updated 31 December 2026
+
+The v1.0.0 files were replaced. If you downloaded them earlier, download them again and run the installer over your copy.
+
+- **Start with Windows** now starts S.A.G.E. with a logon task, so it no longer waits behind your other startup apps.
+- Fixed the startup setting being reported as failed when it had worked.
 
 ## Highlights
 
@@ -51,6 +58,6 @@ Source code: MIT. S.A.G.E. artwork and branding: see [ASSETS_LICENSE.md](https:/
 
 ## Verification
 
-167 unit tests and 394 end-to-end checks pass (`npm test`).
+168 unit tests and 394 end-to-end checks pass (`npm test`).
 
 Full history of changes: [CHANGELOG.md](https://github.com/JohanJohney/SAGE/blob/main/CHANGELOG.md).

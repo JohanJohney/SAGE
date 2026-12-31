@@ -40,6 +40,7 @@
     },
     "nsis": {
       "artifactName": "S.A.G.E-Setup-${version}.${ext}",
+      "include": "tools/installer.nsh",
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,

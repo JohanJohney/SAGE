@@ -2,6 +2,10 @@
 
 ## 1.0.0: first public release
 
+### Updated 31 December 2026 (release files replaced)
+- Start with Windows uses a per-user logon task, so S.A.G.E. no longer waits behind other startup apps. The Run registry entry is the fallback; uninstalling removes the task.
+- Fixed the startup setting being reported as failed when it had worked.
+
 ### Design
 - New koi pond look: navy wallpaper (desktop and phone), teal/cyan accents, new logo, rounded koi app icon. Glass panels and Manrope stay.
 - Light, Dark and Follow System themes; five glass presets with live opacity/blur sliders; text size; high contrast; reduce motion; large controls.

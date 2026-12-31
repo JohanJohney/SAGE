@@ -81,10 +81,27 @@ test('login item: registers the real portable .exe (not the temp copy), one stab
   assert.equal(S.loginItem({ launch: true }, { execPath: 'x' }).name, S.loginItem({ launch: false }, { execPath: 'x' }).name, 'same name so there is never a duplicate entry');
 });
 
+test('logon task: escaped path, startup flag, per-user name, and it wins over the Run key', () => {
+  const xml = S.taskXml('PC\\me', 'C:\\A & B\\S.A.G.E.exe');
+  assert.match(xml, /<Command>C:\\A &amp; B\\S\.A\.G\.E\.exe<\/Command><Arguments>--sage-startup<\/Arguments>/);
+  assert.equal(S.taskName('PC\\me'), 'S.A.G.E. startup (me)');
+  assert.deepEqual(S.taskState(xml), { enabled: true });
+  assert.equal(S.taskState(null), null);
+  assert.deepEqual(S.taskState('<Settings><Enabled>false</Enabled></Settings>'), { enabled: false });
+  assert.deepEqual(S.status({ launch: true }, {}, { enabled: true }), { ok: true, state: 'ok' });
+  assert.deepEqual(S.status({ launch: true }, {}, { enabled: false }), { ok: false, state: 'disabled-by-windows' });
+  assert.deepEqual(S.status({ launch: false }, {}, { enabled: true }), { ok: false, state: 'registered-but-off' });
+});
+
 test('startup status reflects what Windows actually has', () => {
-  assert.deepEqual(S.status({ launch: true }, { openAtLogin: true }), { ok: true, state: 'ok' });
-  assert.deepEqual(S.status({ launch: true }, { openAtLogin: false }), { ok: false, state: 'missing' });
-  assert.deepEqual(S.status({ launch: true }, { openAtLogin: true, executableWillLaunchAtLogin: false }), { ok: false, state: 'disabled-by-windows' });
-  assert.deepEqual(S.status({ launch: false }, { openAtLogin: false }), { ok: true, state: 'off' });
-  assert.deepEqual(S.status({ launch: false }, { openAtLogin: true }), { ok: false, state: 'registered-but-off' });
+  // the shape Electron really returns for an entry registered under a custom name: openAtLogin stays false
+  const item = { name: 'S.A.G.E.', args: [], enabled: true };   // switches are not listed in args
+  const has = extra => ({ openAtLogin: false, launchItems: [{ ...item, ...extra }] });
+  const none = { openAtLogin: false, launchItems: [] };
+  assert.deepEqual(S.status({ launch: true }, has()), { ok: true, state: 'ok' });
+  assert.deepEqual(S.status({ launch: true }, none), { ok: false, state: 'missing' });
+  assert.deepEqual(S.status({ launch: true }, has({ name: 'Something else' })), { ok: false, state: 'missing' });
+  assert.deepEqual(S.status({ launch: true }, has({ enabled: false })), { ok: false, state: 'disabled-by-windows' });
+  assert.deepEqual(S.status({ launch: false }, none), { ok: true, state: 'off' });
+  assert.deepEqual(S.status({ launch: false }, has()), { ok: false, state: 'registered-but-off' });
 });

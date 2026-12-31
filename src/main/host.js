@@ -3,6 +3,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { execFileSync } = require('child_process');
 const { dialog, shell } = require('electron');
 const Backup = require('./backup.js');
 const Migrate = require('../core/migrate.js');
@@ -209,17 +210,34 @@ function init({ app, ipcMain, getWin }) {
 
   /* ---------------- Windows startup ---------------- */
   const loginArgs = () => ({ portablePath: process.env.PORTABLE_EXECUTABLE_FILE || null, execPath: process.execPath });
+  const taskUser = () => `${process.env.USERDOMAIN}\\${process.env.USERNAME}`;
+  const schtasks = args => execFileSync('schtasks.exe', args, { windowsHide: true, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 10000 });
+  function readTask() { try { return Startup.taskState(schtasks(['/query', '/tn', Startup.taskName(taskUser()), '/xml'])); } catch (_) { return null; } }
+  function createTask(exe) {
+    const file = path.join(app.getPath('temp'), `sage-startup-task-${process.pid}.xml`);
+    try {
+      fs.writeFileSync(file, '\ufeff' + Startup.taskXml(taskUser(), exe), 'utf16le');
+      schtasks(['/create', '/tn', Startup.taskName(taskUser()), '/xml', file, '/f']);
+      return true;
+    } catch (_) { return false; } finally { try { fs.unlinkSync(file); } catch (_) {} }
+  }
+  function deleteTask() { try { schtasks(['/delete', '/tn', Startup.taskName(taskUser()), '/f']); } catch (_) {} }
   function startupStatus() {
     if (process.platform !== 'win32' || process.env.SAGE_TEST === '1' || !app.isPackaged) return { ok: true, state: conf.startup.launch ? 'ok' : 'off', simulated: true };
     const li = Startup.loginItem(conf.startup, loginArgs());
-    return Startup.status(conf.startup, app.getLoginItemSettings({ path: li.path, args: li.args }));
+    return Startup.status(conf.startup, app.getLoginItemSettings({ path: li.path, args: li.args }), readTask());
   }
   function applyStartup() {
     if (process.platform !== 'win32') return { ok: false, error: 'Starting with Windows is only available on Windows.' };
     if (process.env.SAGE_TEST === '1') return { ok: true, simulated: true, state: conf.startup.launch ? 'ok' : 'off' };
     if (!app.isPackaged) return { ok: false, error: 'Starting with Windows only works in the built app, not while running from source.' };
-    try { app.setLoginItemSettings(Startup.loginItem(conf.startup, loginArgs())); } catch (e) { return { ok: false, error: 'Windows would not allow the change: ' + e.message }; }
-    const st = startupStatus(); return st.ok ? { ok: true, ...st } : { ok: false, error: st.state === 'disabled-by-windows' ? 'Windows has this app switched off in Settings > Apps > Startup. Turn it on there.' : 'The startup entry could not be verified.', ...st };
+    try {
+      const li = Startup.loginItem(conf.startup, loginArgs());
+      // if the user switched us off in Windows, leave it that way rather than registering again
+      if (!li.openAtLogin) { deleteTask(); app.setLoginItemSettings(li); }
+      else if (startupStatus().state !== 'disabled-by-windows') app.setLoginItemSettings({ ...li, openAtLogin: !createTask(li.path) });
+    } catch (e) { return { ok: false, error: 'Windows would not allow the change: ' + e.message }; }
+    const st = startupStatus(); return st.ok ? { ok: true, ...st } : { ok: false, error: st.state === 'disabled-by-windows' ? 'Windows has this app switched off. Turn it on in Settings > Apps > Startup, or in Task Scheduler.' : 'The startup entry could not be verified.', ...st };
   }
   ipcMain.handle('host:startup:get', () => ({ conf: conf.startup, status: startupStatus() }));
   ipcMain.handle('host:startup:set', (e, c) => {
